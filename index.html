@@ -10,176 +10,377 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- The phone frame. Every "screen" is a <section>; app.js shows one at a time. -->
-  <main id="phone">
 
-    <!-- ========== LOGIN ========== -->
-    <section class="screen" id="screen-login">
-      <div class="pad center-col">
-        <div class="logo">⛨</div>
-        <h1 class="big">CampusAlert</h1>
-        <p class="muted">Fast, safe incident reporting for SDSU students.</p>
-      </div>
-      <form class="pad stack" id="login-form">
-        <label class="field">University Email
-          <input type="email" id="login-email" required placeholder="you@jacks.sdstate.edu" />
-        </label>
-        <button class="btn primary" type="submit">Sign in</button>
-        <button class="btn outline" type="button" id="btn-demo">Continue as demo student</button>
-        <button class="btn ghost" type="button" data-go="signup">New here? Create an account</button>
-      </form>
-    </section>
+<main id="phone">
 
-    <!-- ========== SIGNUP ========== -->
-    <section class="screen" id="screen-signup">
-      <header class="topbar"><button class="back" data-go="login">‹</button><h2>Create account</h2><span></span></header>
-      <form class="pad stack" id="signup-form">
-        <label class="field">Full Name<input name="name" required /></label>
-        <label class="field">Student ID<input name="studentId" required /></label>
-        <label class="field">University Email<input name="email" type="email" required /></label>
-        <label class="field">Contact Number<input name="phone" type="tel" required /></label>
-        <h3 class="section-title">Emergency Contact</h3>
-        <label class="field">Name<input name="emergencyName" required /></label>
-        <label class="field">Phone<input name="emergencyPhone" type="tel" required /></label>
-        <button class="btn primary" type="submit">Create account</button>
-      </form>
-    </section>
+  <!-- LOGIN -->
+  <section class="screen" id="screen-login">
+    <div class="pad center-col">
+      <div class="logo">⛨</div>
+      <h1 class="big">ReportSDState</h1>
+      <p class="muted">Fast, safe incident reporting for SDSU students.</p>
+    </div>
 
-    <!-- ========== HOME ========== -->
-    <section class="screen" id="screen-home">
-      <header class="topbar">
-        <span></span>
-        <h2>CampusAlert</h2>
-        <button class="avatar" data-go="profile" id="avatar">K</button>
-      </header>
-      <div class="pad stack">
-        <p class="muted">Hi <b id="home-name"></b>, how can we help?</p>
+    <form class="pad stack" id="login-form">
+      <label class="field">University Email
+        <input type="email" id="login-email" required
+          placeholder="you@jacks.sdstate.edu" />
+      </label>
 
-        <!-- Smaller SOS card: press and HOLD the circle for 2 seconds -->
-        <div class="sos-card">
-          <div>
-            <span class="badge sos">Emergency</span>
-            <h3>Report an Emergency</h3>
-            <p class="small">Hold the button 2s to call for help</p>
-          </div>
-          <button class="sos-btn" id="sos-btn" aria-label="Hold to call for help">
-            <svg viewBox="0 0 100 100"><circle class="ring" cx="50" cy="50" r="46" /></svg>
-            <span>SOS</span>
-          </button>
+      <label class="field">Password
+        <input type="password" id="login-password" required
+          placeholder="Your password" />
+      </label>
+
+      <button class="btn primary" type="submit">Sign in</button>
+      <button class="btn outline" type="button" id="btn-demo">
+        Continue as demo student
+      </button>
+      <button class="btn ghost" type="button" data-go="signup">
+        New here? Create an account
+      </button>
+    </form>
+  </section>
+
+  <!-- SIGNUP -->
+  <section class="screen" id="screen-signup">
+    <header class="topbar">
+      <button class="back" type="button" data-go="login">‹</button>
+      <h2>Create account</h2>
+      <span></span>
+    </header>
+
+    <form class="pad stack" id="signup-form">
+
+      <h3 class="section-title">Student Information</h3>
+
+      <label class="field">Full Name
+        <input name="name" type="text" required
+          pattern="[A-Za-zÀ-ÖØ-öø-ÿ' .-]+"
+          title="Please enter letters only."
+          placeholder="Your full name" />
+      </label>
+
+      <label class="field">Student ID
+        <input name="studentId" type="text" required
+          placeholder="Your student ID" />
+      </label>
+
+      <label class="field">University Email
+        <input name="email" type="email" required
+          placeholder="you@jacks.sdstate.edu" />
+      </label>
+
+      <label class="field">Password
+        <input name="password" type="password" required minlength="6"
+          placeholder="At least 6 characters" />
+      </label>
+
+      <label class="field">Confirm Password
+        <input name="confirmPassword" type="password" required minlength="6"
+          placeholder="Re-enter your password" />
+      </label>
+
+      <label class="field">Contact Number
+        <input name="phone" type="tel" inputmode="tel"
+          required maxlength="20"
+          pattern="[+]?[0-9() .-]{7,20}"
+          placeholder="+1 605 555 1234" />
+      </label>
+
+      <!-- EMERGENCY CONTACT -->
+      <h3 class="section-title">Emergency Contact Information</h3>
+
+      <p class="muted small">
+        Add someone we can contact in case of an emergency.
+      </p>
+
+      <label class="field">Emergency Contact Name
+        <input name="emergencyName" type="text" required
+          pattern="[A-Za-zÀ-ÖØ-öø-ÿ' .-]+"
+          title="Please enter letters only."
+          placeholder="Full name" />
+      </label>
+
+      <label class="field">Emergency Contact Number
+        <input name="emergencyPhone" type="tel"
+          inputmode="tel" required maxlength="20"
+          pattern="[+]?[0-9() .-]{7,20}"
+          placeholder="+1 605 555 1234" />
+      </label>
+
+      <label class="field">Relationship to Student
+        <select name="emergencyRelationship" required>
+          <option value="">Select relationship</option>
+          <option value="Parent">Parent</option>
+          <option value="Guardian">Guardian</option>
+          <option value="Sibling">Sibling</option>
+          <option value="Friend">Friend</option>
+          <option value="Spouse">Spouse</option>
+          <option value="Relative">Relative</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+
+      <button class="btn primary" type="submit">Create Account</button>
+
+    </form>
+  </section>
+
+  <!-- HOME -->
+  <section class="screen" id="screen-home">
+    <header class="topbar">
+      <span></span>
+      <h2>ReportSDState</h2>
+      <button class="avatar" data-go="profile" id="avatar" type="button">K</button>
+    </header>
+
+    <div class="pad stack">
+      <p class="muted">Hi <b id="home-name"></b>, how can we help?</p>
+
+      <div class="sos-card">
+        <div>
+          <span class="badge sos">Emergency</span>
+          <h3>Report an Emergency</h3>
+          <p class="small">Hold the button 2s to call for help</p>
         </div>
 
-        <button class="action calm" data-go="categories">
-          <span class="badge calm">Non-life-threatening</span>
-          <b>Report a Non-Emergency Issue</b>
-          <span class="small">Dorm, personal, injury, mental health…</span>
+        <button class="sos-btn" id="sos-btn" type="button"
+          aria-label="Hold to call for help">
+          <svg viewBox="0 0 100 100">
+            <circle class="ring" cx="50" cy="50" r="46" />
+          </svg>
+          <span>SOS</span>
         </button>
+      </div>
 
-        <button class="action signal" id="btn-location">
-          <span class="badge signal">● Live</span>
-          <b>Send my Live Location</b>
-          <span class="small">Shares your GPS position by text to <span class="help-number"></span></span>
+      <button class="action calm" data-go="categories" type="button">
+        <span class="badge calm">Non-life-threatening</span>
+        <b>Report a Non-Emergency Issue</b>
+        <span class="small">Dorm, Personal, Injury, Mental health…</span>
+      </button>
+
+      <button class="action signal" id="btn-location" type="button">
+        <span class="badge signal">● Live</span>
+        <b>Send my Live Location</b>
+        <span class="small">
+          Shares your GPS position by text to
+          <span class="help-number"></span>
+        </span>
+      </button>
+
+      <h3 class="section-title">Recent reports</h3>
+      <ul id="report-list" class="report-list"></ul>
+    </div>
+  </section>
+
+  <!-- CALLING -->
+  <section class="screen dark" id="screen-calling">
+    <div class="pad center-col grow">
+      <span class="badge sos pulse">Connecting</span>
+      <div class="call-icon">📞</div>
+      <h1 class="big">Calling for help…</h1>
+      <p class="help-number big-num"></p>
+      <p class="timer" id="call-timer">00:00</p>
+      <p class="small muted-light">
+        If your phone didn't start the call, tap below.
+      </p>
+    </div>
+
+    <div class="pad stack">
+      <a class="btn sos" id="call-link">Call again</a>
+      <button class="btn outline-light" data-go="emergency-form" type="button">
+        Continue to quick report
+      </button>
+      <button class="btn ghost-light" data-go="home" type="button">End</button>
+    </div>
+  </section>
+
+  <!-- EMERGENCY QUICK REPORT -->
+  <section class="screen" id="screen-emergency-form">
+    <header class="topbar sos">
+      <button class="back" data-go="home" type="button">‹</button>
+      <h2>Quick report</h2>
+      <span></span>
+    </header>
+
+    <form class="pad stack" id="emergency-form">
+      <label class="field">Location
+        <input name="location" class="loc-input" required />
+      </label>
+
+      <button type="button" class="btn outline small-btn use-gps">
+        📍 Use my GPS
+      </button>
+
+      <label class="field">What's happening? (one line)
+        <input name="description" required maxlength="120" />
+      </label>
+
+      <button class="btn sos" type="submit">Send report</button>
+    </form>
+  </section>
+
+  <!-- NON-EMERGENCY CATEGORIES -->
+  <section class="screen" id="screen-categories">
+    <header class="topbar calm">
+      <button class="back" data-go="home" type="button">‹</button>
+      <h2>Non-emergency</h2>
+      <span></span>
+    </header>
+
+    <div class="pad stack">
+      <p class="muted">What kind of issue is it?</p>
+
+      <div class="grid2">
+        <button class="cat" data-cat="Dorm Issue" type="button">🏠<b>Dorm Issue</b></button>
+        <button class="cat" data-cat="Personal Issue" type="button">🙋<b>Personal Issue</b></button>
+        <button class="cat" data-cat="Physical Injury" type="button">🩹<b>Physical Injury</b></button>
+        <button class="cat mental" id="btn-mental" type="button">
+          💚<b>Mental Health</b>
+          <span class="small">Opens SDSU Counseling</span>
         </button>
-
-        <h3 class="section-title">Recent reports</h3>
-        <ul id="report-list" class="report-list"></ul>
+        <button class="cat" data-cat="Other" type="button">📝<b>Other</b></button>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- ========== CALLING ========== -->
-    <section class="screen dark" id="screen-calling">
-      <div class="pad center-col grow">
-        <span class="badge sos pulse">Connecting</span>
-        <div class="call-icon">📞</div>
-        <h1 class="big">Calling for help…</h1>
-        <p class="help-number big-num"></p>
-        <p class="timer" id="call-timer">00:00</p>
-        <p class="small muted-light">If your phone didn't start the call, tap below.</p>
+  <!-- NON-EMERGENCY FORM -->
+  <section class="screen" id="screen-nonemergency-form">
+    <header class="topbar calm">
+      <button class="back" data-go="categories" type="button">‹</button>
+      <h2>Report issue</h2>
+      <span></span>
+    </header>
+
+    <form class="pad stack" id="nonemergency-form">
+      <span class="badge calm" id="cat-tag"></span>
+
+      <label class="field">Location
+        <input name="location" class="loc-input" required placeholder="Building / room" />
+      </label>
+
+      <button type="button" class="btn outline small-btn use-gps">
+        📍 Use my GPS
+      </button>
+
+      <label class="field">Who is involved?
+        <input name="people" required placeholder="Names or description" />
+      </label>
+
+      <label class="field">Describe the incident in brief
+        <input name="description" required placeholder="Brief description" />
+      </label>
+
+      <button class="btn calm" type="submit">Submit report</button>
+    </form>
+  </section>
+
+  <!-- LOCATION -->
+  <section class="screen" id="screen-location">
+    <header class="topbar">
+      <button class="back" data-go="home" type="button">‹</button>
+      <h2>Live location</h2>
+      <span></span>
+    </header>
+
+    <div class="pad stack grow">
+      <div class="map-box">
+        <div class="pin">📍</div>
+        <p id="loc-status">Finding your location…</p>
       </div>
-      <div class="pad stack">
-        <a class="btn sos" id="call-link">Call again</a>
-        <button class="btn outline-light" data-go="emergency-form">Continue to quick report</button>
-        <button class="btn ghost-light" data-go="home">End</button>
-      </div>
-    </section>
 
-    <!-- ========== EMERGENCY QUICK REPORT ========== -->
-    <section class="screen" id="screen-emergency-form">
-      <header class="topbar sos"><button class="back" data-go="home">‹</button><h2>Quick report</h2><span></span></header>
-      <form class="pad stack" id="emergency-form">
-        <label class="field">Location<input name="location" class="loc-input" required /></label>
-        <button type="button" class="btn outline small-btn use-gps">📍 Use my GPS</button>
-        <label class="field">What's happening? (one line)<input name="description" required maxlength="120" /></label>
-        <button class="btn sos" type="submit">Send report</button>
-      </form>
-    </section>
+      <p class="muted center">
+        Send your location to <b class="help-number"></b>?
+      </p>
 
-    <!-- ========== NON-EMERGENCY CATEGORIES ========== -->
-    <section class="screen" id="screen-categories">
-      <header class="topbar calm"><button class="back" data-go="home">‹</button><h2>Non-emergency</h2><span></span></header>
-      <div class="pad stack">
-        <p class="muted">What kind of issue is it?</p>
-        <div class="grid2">
-          <button class="cat" data-cat="Dorm Issue">🏠<b>Dorm Issue</b></button>
-          <button class="cat" data-cat="Personal Issue">🙋<b>Personal Issue</b></button>
-          <button class="cat" data-cat="Physical Injury">🩹<b>Physical Injury</b></button>
-          <button class="cat mental" id="btn-mental">💚<b>Mental Health</b><span class="small">Opens SDSU Counseling</span></button>
-          <button class="cat" data-cat="Other">📝<b>Other</b></button>
-        </div>
-      </div>
-    </section>
+      <a class="btn sos" id="sms-link">Send by text</a>
+      <button class="btn ghost" data-go="home" type="button">Cancel</button>
+    </div>
+  </section>
 
-    <!-- ========== NON-EMERGENCY FORM (only location + people involved) ========== -->
-    <section class="screen" id="screen-nonemergency-form">
-      <header class="topbar calm"><button class="back" data-go="categories">‹</button><h2>Report issue</h2><span></span></header>
-      <form class="pad stack" id="nonemergency-form">
-        <span class="badge calm" id="cat-tag"></span>
-        <label class="field">Location<input name="location" class="loc-input" required placeholder="Building / room" /></label>
-        <button type="button" class="btn outline small-btn use-gps">📍 Use my GPS</button>
-        <label class="field">Who is involved?<input name="people" required placeholder="Names or description" /></label>
-        <button class="btn calm" type="submit">Submit report</button>
-      </form>
-    </section>
+  <!-- CONFIRMATION -->
+  <section class="screen" id="screen-done">
+    <div class="pad center-col grow">
+      <div class="check" id="done-check">✓</div>
+      <h1 class="big" id="done-title"></h1>
+      <p class="muted" id="done-sub"></p>
+      <div class="rows" id="done-rows"></div>
+    </div>
 
-    <!-- ========== LOCATION CONFIRM ========== -->
-    <section class="screen" id="screen-location">
-      <header class="topbar"><button class="back" data-go="home">‹</button><h2>Live location</h2><span></span></header>
-      <div class="pad stack grow">
-        <div class="map-box"><div class="pin">📍</div><p id="loc-status">Finding your location…</p></div>
-        <p class="muted center">Send your location to <b class="help-number"></b>?</p>
-        <a class="btn sos" id="sms-link">Send by text</a>
-        <button class="btn ghost" data-go="home">Cancel</button>
-      </div>
-    </section>
+    <div class="pad">
+      <button class="btn primary" data-go="home" type="button">
+        Back to home
+      </button>
+    </div>
+  </section>
 
-    <!-- ========== CONFIRMATION (shared) ========== -->
-    <section class="screen" id="screen-done">
-      <div class="pad center-col grow">
-        <div class="check" id="done-check">✓</div>
-        <h1 class="big" id="done-title"></h1>
-        <p class="muted" id="done-sub"></p>
-        <div class="rows" id="done-rows"></div>
-      </div>
-      <div class="pad"><button class="btn primary" data-go="home">Back to home</button></div>
-    </section>
+  <!-- PROFILE -->
+  <section class="screen" id="screen-profile">
+    <header class="topbar">
+      <button class="back" data-go="home" type="button">‹</button>
+      <h2>Profile</h2>
+      <span></span>
+    </header>
 
-    <!-- ========== PROFILE ========== -->
-    <section class="screen" id="screen-profile">
-      <header class="topbar"><button class="back" data-go="home">‹</button><h2>Profile</h2><span></span></header>
-      <form class="pad stack" id="profile-form">
-        <label class="field">Full Name<input name="name" /></label>
-        <label class="field">Student ID<input name="studentId" /></label>
-        <label class="field">Email<input name="email" /></label>
-        <label class="field">Contact Number<input name="phone" /></label>
-        <h3 class="section-title">Emergency Contact</h3>
-        <label class="field">Name<input name="emergencyName" /></label>
-        <label class="field">Phone<input name="emergencyPhone" /></label>
-        <button class="btn primary" type="submit">Save</button>
-        <button class="btn ghost" type="button" id="btn-signout">Sign out</button>
-      </form>
-    </section>
+    <form class="pad stack" id="profile-form">
 
-  </main>
-  <div id="toast"></div>
-  <script src="app.js"></script>
+      <h3 class="section-title">Student Information</h3>
+
+      <label class="field">Full Name
+        <input name="name" required
+          pattern="[A-Za-zÀ-ÖØ-öø-ÿ' .-]+" />
+      </label>
+
+      <label class="field">Student ID
+        <input name="studentId" required />
+      </label>
+
+      <label class="field">Email
+        <input name="email" type="email" required />
+      </label>
+
+      <label class="field">Contact Number
+        <input name="phone" type="tel" required
+          pattern="[+]?[0-9() .-]{7,20}" />
+      </label>
+
+      <h3 class="section-title">Emergency Contact Information</h3>
+
+      <label class="field">Emergency Contact Name
+        <input name="emergencyName" required
+          pattern="[A-Za-zÀ-ÖØ-öø-ÿ' .-]+" />
+      </label>
+
+      <label class="field">Emergency Contact Number
+        <input name="emergencyPhone" type="tel" required
+          pattern="[+]?[0-9() .-]{7,20}" />
+      </label>
+
+      <label class="field">Relationship to Student
+        <select name="emergencyRelationship" required>
+          <option value="">Select relationship</option>
+          <option value="Parent">Parent</option>
+          <option value="Guardian">Guardian</option>
+          <option value="Sibling">Sibling</option>
+          <option value="Friend">Friend</option>
+          <option value="Spouse">Spouse</option>
+          <option value="Relative">Relative</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+
+      <button class="btn primary" type="submit">Save</button>
+      <button class="btn ghost" type="button" id="btn-signout">
+        Sign out
+      </button>
+    </form>
+  </section>
+
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
 </body>
 </html>
