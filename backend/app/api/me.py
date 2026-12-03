@@ -7,6 +7,7 @@ from pydantic import Field, field_validator
 from ..errors import ValidationError
 from ..extensions import db, limiter
 from ..services import auth as auth_service
+from ..services import storage as storage_service
 from ..validation import PhoneNumber, Schema, parse_body
 
 bp = Blueprint("me", __name__, url_prefix="/me")
@@ -17,6 +18,7 @@ class ProfilePatch(Schema):
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
     phone: PhoneNumber | None = None
+    student_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{3,20}$")
 
 
 class PasswordChange(Schema):
@@ -45,6 +47,13 @@ def update_me():
         setattr(current_user, field, value)  # phone may be null to remove it
     db.session.commit()
     return current_user.to_dict()
+
+
+@bp.get("/data")
+@jwt_required()
+def my_stored_data():
+    """Your own rows exactly as the database stores them, next to the decrypted values."""
+    return storage_service.user_storage(current_user)
 
 
 @bp.post("/password")

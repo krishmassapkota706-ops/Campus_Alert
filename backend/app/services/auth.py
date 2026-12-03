@@ -6,12 +6,12 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from flask import current_app
+from flask import current_app, g
 from flask_jwt_extended import create_access_token, create_refresh_token, decode_token
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ..errors import APIError, Conflict
+from ..errors import APIError, Conflict, NotFound
 from ..extensions import db
 from ..models import CodePurpose, RevokedToken, User, VerificationCode, utcnow
 from .mailer import MailError, send_mail
@@ -154,6 +154,18 @@ def _send_code(user: User, purpose: CodePurpose, code: str) -> None:
     except MailError:
         current_app.logger.exception("Failed to send %s email", purpose)
         raise EmailUnavailable() from None
+    if demo_codes_enabled():
+        g.demo_code = code
+
+
+def demo_codes_enabled() -> bool:
+    cfg = current_app.config
+    return bool(cfg["DEMO_MODE"] and cfg["DEMO_SHOW_CODES"])
+
+
+def demo_code() -> str | None:
+    """The code sent during this request, when demo code display is on."""
+    return g.get("demo_code") if demo_codes_enabled() else None
 
 
 def _find_user(email: str) -> User | None:
@@ -163,7 +175,13 @@ def _find_user(email: str) -> User | None:
 # ---- Registration and verification ----
 
 
-def register(email: str, password: str, name: str) -> User:
+def register(
+    email: str,
+    password: str,
+    name: str,
+    phone: str | None = None,
+    student_id: str | None = None,
+) -> User:
     """Create an unverified account and email a verification code.
 
     The account can't sign in until the code is confirmed. If the email can't be
@@ -171,7 +189,7 @@ def register(email: str, password: str, name: str) -> User:
     """
     if _find_user(email):
         raise Conflict("An account with this email already exists.")
-    user = User(email=email, name=name)
+    user = User(email=email, name=name, phone=phone, student_id=student_id)
     user.set_password(password)
     db.session.add(user)
     db.session.flush()
@@ -210,6 +228,19 @@ def resend_verification(email: str) -> None:
 
 
 # ---- Login, tokens, logout ----
+
+
+def demo_user() -> User:
+    """The seeded demo student, for the site's "Continue as demo student" button."""
+    from ..seed import DEMO_STUDENT_EMAIL
+
+    cfg = current_app.config
+    if not (cfg["DEMO_MODE"] and cfg["DEMO_LOGIN"]):
+        raise NotFound("Demo sign-in is turned off.")
+    user = _find_user(DEMO_STUDENT_EMAIL)
+    if user is None:
+        raise NotFound("The demo account hasn't been created. Run `flask seed-db`.")
+    return user
 
 
 def authenticate(email: str, password: str) -> User:

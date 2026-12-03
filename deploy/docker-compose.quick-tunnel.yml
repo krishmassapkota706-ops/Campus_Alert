@@ -1,0 +1,11 @@
+# Temporary public link with no Cloudflare account or domain (a random *.trycloudflare.com
+# address). Use it for a class demo instead of the token tunnel in docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.quick-tunnel.yml up -d --build
+#   docker logs campus-alert-tunnel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com'
+#
+# The address changes whenever the tunnel container restarts. secrets/tunnel.env must
+# exist but can be empty.
+services:
+  tunnel:
+    command: tunnel --no-autoupdate --url http://web:80

@@ -6,7 +6,7 @@ from pydantic import Field, field_validator
 
 from ..extensions import limiter
 from ..services import auth as service
-from ..validation import Schema, parse_body
+from ..validation import PhoneNumber, Schema, parse_body
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -28,6 +28,8 @@ class RegisterBody(Schema):
     email: str = Field(max_length=254)
     password: str
     name: str = Field(min_length=1, max_length=100)
+    phone: PhoneNumber | None = None
+    student_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{3,20}$")
 
     @field_validator("email")
     @classmethod
@@ -61,11 +63,21 @@ class ResetBody(CodeBody):
 @limiter.limit(STRICT)
 def register():
     body = parse_body(RegisterBody)
-    user = service.register(body.email, body.password, body.name)
-    return {
-        "user": user.to_dict(),
-        "message": f"We sent a 6-digit verification code to {user.email}.",
-    }, 201
+    user = service.register(body.email, body.password, body.name, body.phone, body.student_id)
+    return _with_demo_code(
+        {
+            "user": user.to_dict(),
+            "message": f"We sent a 6-digit verification code to {user.email}.",
+        }
+    ), 201
+
+
+def _with_demo_code(body: dict) -> dict:
+    """In demo mode with DEMO_SHOW_CODES, include the emailed code so a demo needs no inbox."""
+    code = service.demo_code()
+    if code:
+        body["demo_code"] = code
+    return body
 
 
 @bp.post("/verify-email")
@@ -81,7 +93,9 @@ def verify_email():
 def resend_verification():
     body = parse_body(_EmailBody)
     service.resend_verification(body.email)
-    return {"message": "If that account still needs verification, we sent a new code."}, 202
+    return _with_demo_code(
+        {"message": "If that account still needs verification, we sent a new code."}
+    ), 202
 
 
 @bp.post("/login")
@@ -89,6 +103,14 @@ def resend_verification():
 def login():
     body = parse_body(LoginBody)
     user = service.authenticate(body.email, body.password)
+    return {**service.issue_tokens(user), "user": user.to_dict()}
+
+
+@bp.post("/demo-login")
+@limiter.limit(NORMAL)
+def demo_login():
+    """Sign in as the seeded demo student. Only when DEMO_MODE and DEMO_LOGIN are on."""
+    user = service.demo_user()
     return {**service.issue_tokens(user), "user": user.to_dict()}
 
 
@@ -110,7 +132,9 @@ def logout():
 def forgot_password():
     body = parse_body(_EmailBody)
     service.request_password_reset(body.email)
-    return {"message": "If an account exists for that email, we sent a reset code."}, 202
+    return _with_demo_code(
+        {"message": "If an account exists for that email, we sent a reset code."}
+    ), 202
 
 
 @bp.post("/reset-password")
