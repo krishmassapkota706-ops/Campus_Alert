@@ -21,7 +21,7 @@
 }
 
 body {
-  font-family: "DM Sans", system-ui, sans-serif;
+  font-family: "Calibri", system-ui, sans-serif;
   background: var(--surface);
   color: var(--ink);
   min-height: 100vh;
