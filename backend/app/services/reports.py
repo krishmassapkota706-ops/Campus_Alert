@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..errors import NotFound
 from ..extensions import db
-from ..models import Report, ReportCategory, ReportStatus, User, new_reference_id
+from ..models import Report, ReportCategory, ReportStatus, User, new_reference_id, utcnow
 from ..security.crypto import get_cipher
 
 _REFERENCE_RETRIES = 5
@@ -103,8 +103,28 @@ def get_report(reference_id: str) -> Report:
     return report
 
 
-def set_status(report: Report, status: ReportStatus) -> Report:
-    report.status = status
+_STAGE_COLUMNS = {
+    ReportStatus.IN_REVIEW: "reviewed_at",
+    ReportStatus.IN_PROGRESS: "in_progress_at",
+    ReportStatus.RESOLVED: "resolved_at",
+}
+
+
+def update_report(
+    report: Report, status: ReportStatus | None = None, staff_note: str | None = None
+) -> Report:
+    """Staff update: move the report to a stage and/or leave a message for the student.
+
+    The first time a stage is reached its time is recorded, so the student's tracker can
+    show when each step happened. An empty ``staff_note`` clears the message.
+    """
+    if status is not None:
+        report.status = status
+        column = _STAGE_COLUMNS.get(status)
+        if column and getattr(report, column) is None:
+            setattr(report, column, utcnow())
+    if staff_note is not None:
+        report.staff_note = staff_note or None
     db.session.commit()
     return report
 
@@ -115,4 +135,10 @@ def reporter_of(report: Report) -> dict | None:
     user = db.session.get(User, user_id)
     if user is None:
         return None
-    return {"id": user.id, "name": user.name, "email": user.email, "phone": user.phone}
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "phone": user.phone,
+        "student_id": user.student_id,
+    }

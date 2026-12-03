@@ -137,7 +137,8 @@ def test_maintainer_sees_all_reports_and_reporter(
 
     listing = client.get(ADMIN, headers=maintainer_headers).get_json()
     assert listing["total"] == 2
-    assert "reporter" not in listing["reports"][0]
+    reporters = {r["reporter"]["email"] for r in listing["reports"]}
+    assert reporters == {"jack@jacks.sdstate.edu", "other@jacks.sdstate.edu"}
 
     detail = client.get(f"{ADMIN}/{ref}", headers=maintainer_headers).get_json()
     assert detail["reporter"]["email"] == "jack@jacks.sdstate.edu"
@@ -157,6 +158,58 @@ def test_maintainer_status_must_be_valid(client, headers, maintainer_headers):
     ref = submit(client, headers).get_json()["report"]["reference_id"]
     res = client.patch(f"{ADMIN}/{ref}", json={"status": "deleted"}, headers=maintainer_headers)
     assert res.status_code == 422
+
+
+def test_staff_tracking_stages_and_message(client, db, headers, maintainer_headers):
+    """Staff dashboard: move through the stages and message the student (TC-TRACK-01)."""
+    report = submit(client, headers).get_json()["report"]
+    ref = report["reference_id"]
+    assert report["status_history"]["submitted"] == report["created_at"]
+    assert report["status_history"]["in_progress"] is None
+    assert report["staff_note"] is None
+
+    for status in ("in_review", "in_progress"):
+        res = client.patch(f"{ADMIN}/{ref}", json={"status": status}, headers=maintainer_headers)
+        assert res.status_code == 200
+    first_review = res.get_json()["status_history"]["in_review"]
+
+    res = client.patch(
+        f"{ADMIN}/{ref}",
+        json={"staff_note": "Maintenance is scheduled for 2 PM."},
+        headers=maintainer_headers,
+    )
+    assert res.get_json()["reporter"]["email"] == "jack@jacks.sdstate.edu"
+
+    mine = client.get(f"{REPORTS}/{ref}", headers=headers).get_json()
+    assert mine["status"] == "in_progress"
+    assert mine["staff_note"] == "Maintenance is scheduled for 2 PM."
+    assert mine["status_history"]["in_review"] == first_review
+    assert mine["status_history"]["in_progress"] is not None
+    assert mine["status_history"]["resolved"] is None
+
+    stored = db.session.execute(db.text("SELECT staff_note FROM reports")).scalar()
+    assert stored.startswith("gAAAAA")
+
+    # Going back to an earlier stage keeps the first time it was reached; "" clears the note.
+    client.patch(
+        f"{ADMIN}/{ref}", json={"status": "in_review", "staff_note": ""}, headers=maintainer_headers
+    )
+    mine = client.get(f"{REPORTS}/{ref}", headers=headers).get_json()
+    assert mine["status_history"]["in_review"] == first_review
+    assert mine["staff_note"] is None
+
+
+def test_staff_update_needs_a_change(client, headers, maintainer_headers):
+    ref = submit(client, headers).get_json()["report"]["reference_id"]
+    assert client.patch(f"{ADMIN}/{ref}", json={}, headers=maintainer_headers).status_code == 422
+    res = client.patch(f"{ADMIN}/{ref}", json={"staff_note": "x" * 501}, headers=maintainer_headers)
+    assert res.status_code == 422
+
+
+def test_students_cannot_update_reports(client, headers):
+    ref = submit(client, headers).get_json()["report"]["reference_id"]
+    res = client.patch(f"{ADMIN}/{ref}", json={"status": "resolved"}, headers=headers)
+    assert res.status_code == 403
 
 
 def test_reference_id_collision_is_retried(client, headers, monkeypatch):

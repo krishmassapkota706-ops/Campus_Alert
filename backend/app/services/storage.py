@@ -42,6 +42,7 @@ TABLES: dict[str, tuple[str, ...]] = {
         "details",
         "reporter_ref_enc",
         "reporter_ref_idx",
+        "staff_note",
         "created_at",
     ),
     "emergency_events": ("id", "action", "simulated", "user_ref_enc", "user_ref_idx", "created_at"),
@@ -50,7 +51,7 @@ TABLES: dict[str, tuple[str, ...]] = {
 ENCRYPTED = {
     "users": {"name", "phone", "student_id"},
     "emergency_contacts": {"name", "phone", "relationship"},
-    "reports": {"location_text", "details", "reporter_ref_enc"},
+    "reports": {"location_text", "details", "reporter_ref_enc", "staff_note"},
     "emergency_events": {"user_ref_enc"},
 }
 HASHED = {
