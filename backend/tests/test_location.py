@@ -164,3 +164,37 @@ def test_share_is_rate_limited_per_user(signup):
         statuses = [share(client, headers, contact_id).status_code for _ in range(6)]
         assert statuses == [200] * 5 + [429]
         _db.drop_all()
+
+
+def test_share_with_place_label_when_gps_is_off(client, headers, contact):
+    """SDD 4.5.2: GPS denied or off, the student can still send a short place label."""
+    res = share(
+        client,
+        headers,
+        contact["id"],
+        latitude=None,
+        longitude=None,
+        location_label="Briggs Library",
+    )
+    assert res.status_code == 200
+    body = res.get_json()
+    assert "Briggs Library" in body["text"]
+    assert "maps.google.com" not in body["text"]
+    assert body["stored"] is False
+
+
+def test_share_label_is_added_to_gps_link(client, headers, contact):
+    res = share(client, headers, contact["id"], location_label="Union")
+    assert "Union - https://maps.google.com/" in res.get_json()["text"]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"latitude": None, "longitude": None},
+        {"longitude": None},
+        {"latitude": None, "longitude": None, "location_label": ""},
+    ],
+)
+def test_share_needs_gps_or_label(client, headers, contact, overrides):
+    assert share(client, headers, contact["id"], **overrides).status_code == 422

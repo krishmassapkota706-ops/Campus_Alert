@@ -33,12 +33,20 @@ def map_link(latitude: float, longitude: float) -> str:
     return f"https://maps.google.com/?q={latitude:.5f},{longitude:.5f}"
 
 
-def build_message(user: User, latitude: float, longitude: float) -> str:
+def build_message(
+    user: User,
+    latitude: float | None,
+    longitude: float | None,
+    label: str | None = None,
+) -> str:
     sent_at = utcnow().strftime("%H:%M UTC")
     prefix = "[DEMO - not a real alert] " if current_app.config["DEMO_MODE"] else ""
+    where = map_link(latitude, longitude) if latitude is not None else None
+    if where and label:
+        where = f"{label} - {where}"
     return (
         f"{prefix}ReportSDState: {user.name} shared their current location with you at "
-        f"{sent_at}: {map_link(latitude, longitude)} (one-time share)"
+        f"{sent_at}: {where or label} (one-time share)"
     )
 
 
@@ -48,9 +56,13 @@ def sms_link(phone: str, body: str) -> str:
 
 
 def share_location(
-    user: User, contact: EmergencyContact, latitude: float, longitude: float
+    user: User,
+    contact: EmergencyContact,
+    latitude: float | None,
+    longitude: float | None,
+    label: str | None = None,
 ) -> dict:
-    body = build_message(user, latitude, longitude)
+    body = build_message(user, latitude, longitude, label)
     try:
         sent = get_sms_sender().send(contact.phone, body)
     except SmsError:
@@ -66,4 +78,5 @@ def share_location(
             else f"Your location was sent to {contact.name}."
         ),
         "stored": False,
+        "text": body,
     }
