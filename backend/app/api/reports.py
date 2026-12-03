@@ -2,7 +2,7 @@
 
 from flask import Blueprint, request
 from flask_jwt_extended import current_user, jwt_required
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ..errors import ValidationError
 from ..models import ReportCategory, ReportStatus, Role
@@ -23,8 +23,16 @@ class ReportBody(Schema):
     details: str = Field(min_length=1, max_length=1000)
 
 
-class StatusBody(Schema):
-    status: ReportStatus
+class StaffUpdate(Schema):
+    status: ReportStatus | None = None
+    # Message shown to the student. Send "" to clear it.
+    staff_note: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.status is None and self.staff_note is None:
+            raise ValueError("Send a status, a staff_note, or both.")
+        return self
 
 
 def _query_enum(name: str, enum_cls):
@@ -90,7 +98,8 @@ def admin_list_reports():
     category = _query_enum("category", ReportCategory)
     status = _query_enum("status", ReportStatus)
     rows, total = service.list_all_reports(page, per_page, category, status)
-    return _page_body([r.to_dict() for r in rows], total, page, per_page)
+    items = [{**r.to_dict(), "reporter": service.reporter_of(r)} for r in rows]
+    return _page_body(items, total, page, per_page)
 
 
 @admin_bp.get("/<reference_id>")
@@ -102,6 +111,7 @@ def admin_get_report(reference_id: str):
 
 @admin_bp.patch("/<reference_id>")
 @role_required(Role.MAINTAINER)
-def admin_update_status(reference_id: str):
-    body = parse_body(StatusBody)
-    return service.set_status(service.get_report(reference_id), body.status).to_dict()
+def admin_update_report(reference_id: str):
+    body = parse_body(StaffUpdate)
+    report = service.update_report(service.get_report(reference_id), body.status, body.staff_note)
+    return {**report.to_dict(), "reporter": service.reporter_of(report)}

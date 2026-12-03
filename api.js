@@ -6,7 +6,8 @@
 // =====================================================
 
 const API_BASE = "/api/v1";
-const TOKEN_KEY = "campusalert.tokens";
+// The staff dashboard sets its own key so staff and student can be signed in side by side.
+const TOKEN_KEY = window.CAMPUSALERT_TOKEN_KEY || "campusalert.tokens";
 
 class ApiError extends Error {
   constructor(status, body) {
@@ -119,6 +120,8 @@ const Api = {
   emergencyEvent: (action) => api("POST", "/emergency/events", { action }),
   shareLocation: (body) => api("POST", "/location/share", { ...body, confirmed: true }),
 
-  // Maintainers
-  database: () => api("GET", "/admin/database")
+  // Maintainers (staff dashboard)
+  database: () => api("GET", "/admin/database"),
+  adminReports: () => api("GET", "/admin/reports?per_page=100"),
+  updateReport: (ref, changes) => api("PATCH", "/admin/reports/" + encodeURIComponent(ref), changes)
 };

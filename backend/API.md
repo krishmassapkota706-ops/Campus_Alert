@@ -132,7 +132,7 @@ Any of `name`, `phone`, `relationship`. → `200 Contact` · `404` · `422`
 
 ## Reports
 
-Categories: `maintenance` (dorm / facilities), `crime` (non-emergency), `emergency` (quick report after SOS), `other`. There is **no health category**: health and mental-health help is redirect-only (see Resources). Statuses: `submitted`, `in_review`, `resolved`.
+Categories: `maintenance` (dorm / facilities), `crime` (non-emergency), `emergency` (quick report after SOS), `other`. There is **no health category**: health and mental-health help is redirect-only (see Resources). Statuses (tracking stages, in order): `submitted`, `in_review` (shown as "Reviewed"), `in_progress`, `resolved`. Each report has `status_history` (when each stage was first reached) and `staff_note` (latest message from staff, encrypted at rest).
 
 The reporter is stored encrypted. Students can only see their own reports.
 
@@ -214,13 +214,18 @@ If location permission is denied, ask for a place label instead, or skip this ca
 Students get `403`.
 
 ### `GET /admin/reports` 🔒
-All reports. Query: `category`, `status`, `page`, `per_page`. Same response shape as `GET /reports`.
+All reports, each with its decrypted `reporter` (see below). Query: `category`, `status`, `page`, `per_page`. Same paging shape as `GET /reports`.
 
 ### `GET /admin/reports/<reference_id>` 🔒
-`200 Report + {"reporter": {"id", "name", "email", "phone"}}` (reporter is `null` if the account was deleted)
+`200 Report + {"reporter": {"id", "name", "email", "phone", "student_id"}}` (reporter is `null` if the account was deleted)
 
 ### `PATCH /admin/reports/<reference_id>` 🔒
-`{ "status": "in_review" }` → `200 Report`
+Staff update. Send a new stage, a message for the student, or both:
+```json
+{ "status": "in_progress", "staff_note": "Maintenance is scheduled for 2 PM." }
+```
+`staff_note` up to 500 characters; `""` clears it. The first time a stage is reached its time goes into `status_history`.
+→ `200 Report + {"reporter": ...}` · `422` if neither field is sent
 
 ### `GET /admin/database` 🔒
 The latest 25 rows of `users`, `emergency_contacts`, `reports`, and `emergency_events` as stored, plus `total_rows` per table. Same shape as `GET /me/data`, but encrypted values are **not** decrypted.
@@ -239,7 +244,7 @@ The latest 25 rows of `users`, `emergency_contacts`, `reports`, and `emergency_e
 
 **Report**
 ```json
-{ "id": 7, "reference_id": "RPT-7K2Q9M", "category": "maintenance", "issue_type": "Dorm Issue", "status": "submitted", "location": "Hansen Hall 214", "details": "Heater not working", "created_at": "2026-10-19T15:04:05.123456Z" }
+{ "id": 7, "reference_id": "RPT-7K2Q9M", "category": "maintenance", "issue_type": "Dorm Issue", "status": "submitted", "location": "Hansen Hall 214", "details": "Heater not working", "staff_note": null, "status_history": { "submitted": "2026-10-19T15:04:05.123456Z", "in_review": null, "in_progress": null, "resolved": null }, "created_at": "2026-10-19T15:04:05.123456Z", "updated_at": "2026-10-19T15:04:05.123456Z" }
 ```
 
 **Resource**

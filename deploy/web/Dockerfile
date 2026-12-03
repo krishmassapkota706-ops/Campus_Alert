@@ -3,4 +3,4 @@
 FROM caddy:2.8.4-alpine
 
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
-COPY index.html api.js app.js style.css /srv/site/
+COPY index.html admin.html api.js app.js admin.js style.css /srv/site/
