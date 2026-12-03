@@ -6,7 +6,7 @@ from sqlalchemy import String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..extensions import db
-from .types import UTCDateTime, isoformat, str_enum, utcnow
+from .types import EncryptedText, UTCDateTime, isoformat, str_enum, utcnow
 
 # No 0/O/1/I so reference IDs are easy to read back over the phone.
 _REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -42,8 +42,11 @@ class Report(db.Model):
     status: Mapped[ReportStatus] = mapped_column(
         str_enum(ReportStatus), default=ReportStatus.SUBMITTED
     )
-    location_text: Mapped[str] = mapped_column(String(200))
-    details: Mapped[str] = mapped_column(Text)
+    # Short label from the app, e.g. "Dorm Issue". Plain text so maintainers can sort by it.
+    issue_type: Mapped[str | None] = mapped_column(String(50))
+    # What the student wrote is encrypted at rest.
+    location_text: Mapped[str] = mapped_column(EncryptedText)
+    details: Mapped[str] = mapped_column(EncryptedText)
 
     # See app/security/crypto.py. Never store the plain user ID here.
     reporter_ref_enc: Mapped[str] = mapped_column(Text)
@@ -57,6 +60,7 @@ class Report(db.Model):
             "id": self.id,
             "reference_id": self.reference_id,
             "category": self.category.value,
+            "issue_type": self.issue_type,
             "status": self.status.value,
             "location": self.location_text,
             "details": self.details,

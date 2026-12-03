@@ -37,6 +37,9 @@ DATA_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
 MAIL_BACKEND=console
 DEMO_MODE=true
 DEMO_CALL_NUMBER=+16055550100
+DEMO_SHOW_CODES=true
+DEMO_LOGIN=true
+SEED_DEMO_PASSWORD=$(openssl rand -hex 12)
 TRUSTED_PROXIES=2
 CORS_ORIGINS=https://your-hostname.example.com
 EOF
@@ -45,7 +48,9 @@ echo "created $f"; fi; ls -l secrets )
 
 `TRUSTED_PROXIES=2` matches the two hops (cloudflared, then Caddy), so rate limits see the real client IP.
 
-**Back up `DATA_ENCRYPTION_KEY` and `DATA_HMAC_KEY`** somewhere off the server. Without them, reporter IDs in the database and backups can't be read.
+`DEMO_SHOW_CODES` and `DEMO_LOGIN` are for the class demo (no real email account): turn them off for anything else.
+
+**Back up `DATA_ENCRYPTION_KEY` and `DATA_HMAC_KEY`** somewhere off the server. Without them, the encrypted personal data in the database and backups can't be read.
 
 ## secrets/tunnel.env
 
@@ -54,6 +59,19 @@ Create a **new** tunnel for this project in the Cloudflare dashboard (Zero Trust
 ```
 TUNNEL_TOKEN=<token>
 ```
+
+## Quick link without a domain (class demo)
+
+No Cloudflare account needed. Create an empty `secrets/tunnel.env`, then start with the override file:
+
+```bash
+( umask 077; touch secrets/tunnel.env )
+cd <base>/app/deploy
+HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose -f docker-compose.yml -f docker-compose.quick-tunnel.yml up -d --build
+docker logs campus-alert-tunnel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
+```
+
+The link changes every time the tunnel container restarts (including a server reboot), so check it again before a demo.
 
 ## Start / update
 

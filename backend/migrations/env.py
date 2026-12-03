@@ -90,10 +90,25 @@ def run_migrations_online():
     connectable = get_engine()
 
     with connectable.connect() as connection:
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
+            # Batch migrations rebuild a table by dropping and recreating it. With foreign
+            # keys on, dropping `users` would cascade-delete every child row. The pragma
+            # only takes effect outside a transaction, so set it before migrating.
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
+
         context.configure(connection=connection, target_metadata=get_metadata(), **conf_args)
 
         with context.begin_transaction():
             context.run_migrations()
+
+        if sqlite:
+            connection.commit()
+            bad = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            if bad:
+                raise RuntimeError(f"Migration left broken foreign keys: {bad[:5]}")
 
 
 if context.is_offline_mode():

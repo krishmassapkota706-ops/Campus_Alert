@@ -60,6 +60,11 @@ class Config:
     DEMO_CALL_NUMBER = os.environ.get("DEMO_CALL_NUMBER", "+16055550100")  # fictional 555 number
     CAMPUS_POLICE_NUMBER = os.environ.get("CAMPUS_POLICE_NUMBER", "+16056885117")
     CRISIS_LINE_NUMBER = os.environ.get("CRISIS_LINE_NUMBER", "988")
+    # Class-demo helpers. Both only work while DEMO_MODE is on.
+    # DEMO_SHOW_CODES: return email codes in the API response, for demos without real email.
+    # DEMO_LOGIN: enable POST /auth/demo-login for the seeded demo student (seed-db).
+    DEMO_SHOW_CODES = os.environ.get("DEMO_SHOW_CODES", "false").lower() in ("1", "true", "yes")
+    DEMO_LOGIN = os.environ.get("DEMO_LOGIN", "false").lower() in ("1", "true", "yes")
 
     # Location-sharing SMS: mock | twilio. DEMO_MODE always forces mock.
     SMS_MODE = os.environ.get("SMS_MODE", "mock")

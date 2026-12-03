@@ -27,11 +27,13 @@ Copy `.env.example` to `.env` and set at least:
 | `MAIL_BACKEND`, `SMTP_*`, `MAIL_FROM` | SMTP account for verification emails (or `console` for a closed demo) |
 | `DEMO_MODE` | `true` for grading/demos (no real calls or texts) |
 | `DEMO_CALL_NUMBER` | A phone the team controls |
+| `DEMO_SHOW_CODES` | `true` only for a class demo without real email: sign-up codes come back in the API response |
+| `DEMO_LOGIN` | `true` to enable the site's "Continue as demo student" button (needs `flask seed-db`) |
 | `TRUSTED_PROXIES` | `1` when behind Caddy/nginx/Cloudflare Tunnel |
 
 The app refuses to start in production if any required secret is missing.
 
-**Store `DATA_ENCRYPTION_KEY` and `DATA_HMAC_KEY` somewhere outside the server** (a password manager). Without them, reporter IDs in the database and in every backup can't be decrypted.
+**Store `DATA_ENCRYPTION_KEY` and `DATA_HMAC_KEY` somewhere outside the server** (a password manager). Without them, names, phone numbers, contacts, report text and reporter IDs in the database and in every backup can't be decrypted.
 
 ## 3. Create the database
 
