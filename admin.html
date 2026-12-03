@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>ReportSDState - Staff Portal</title>
+
+  <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+  <main style="max-width:800px; margin:auto; padding:25px;">
+
+    <h1>ReportSDState</h1>
+
+    <p class="muted">Staff Report Management Portal</p>
+
+    <p class="small">Local demonstration only</p>
+
+    <br>
+
+    <button class="btn primary" onclick="loadReports()">
+      Refresh Reports
+    </button>
+
+    <br>
+
+    <div id="admin-reports" class="stack"></div>
+
+  </main>
+
+  <script>
+
+    const stages = [
+      "Submitted",
+      "Reviewed",
+      "In Progress",
+      "Resolved"
+    ];
+
+    function loadReports() {
+
+      const state = JSON.parse(
+        localStorage.getItem("campusalert") || "{}"
+      );
+
+      const reports = state.reports || [];
+
+      const container =
+        document.getElementById("admin-reports");
+
+      container.innerHTML = "";
+
+      reports.forEach(report => {
+
+        const card = document.createElement("div");
+
+        card.className = "action stack";
+
+        const title = document.createElement("h3");
+        title.textContent = report.type;
+
+        const details = [
+          "Reference: " + report.id,
+          "Student: " + report.name,
+          "Student ID: " + report.studentId,
+          "Location: " + report.location,
+          "Description: " +
+            (report.extra?.Description || ""),
+          "Submitted: " + report.time
+        ];
+
+        card.appendChild(title);
+
+        details.forEach(detail => {
+
+          const p = document.createElement("p");
+
+          p.className = "small";
+          p.textContent = detail;
+
+          card.appendChild(p);
+
+        });
+
+        const currentStage = stages.indexOf(
+          report.status || "Submitted"
+        );
+
+        stages.forEach((stage, index) => {
+
+          const label = document.createElement("label");
+
+          const checkbox =
+            document.createElement("input");
+
+          checkbox.type = "checkbox";
+
+          checkbox.checked = index <= currentStage;
+
+          checkbox.disabled =
+            index !== currentStage + 1;
+
+          checkbox.onchange = () => {
+
+            updateStatus(report.id, stage);
+
+          };
+
+          label.append(
+            checkbox,
+            document.createTextNode(" " + stage)
+          );
+
+          card.appendChild(label);
+
+        });
+
+        container.appendChild(card);
+
+      });
+
+      if (!reports.length) {
+
+        container.textContent =
+          "No reports have been submitted.";
+
+      }
+
+    }
+
+    function updateStatus(id, status) {
+
+      const state = JSON.parse(
+        localStorage.getItem("campusalert") || "{}"
+      );
+
+      const report = state.reports?.find(
+        report => report.id === id
+      );
+
+      if (!report) return;
+
+      const current = stages.indexOf(
+        report.status || "Submitted"
+      );
+
+      if (stages.indexOf(status) !== current + 1) {
+        return;
+      }
+
+      if (!report.updates) {
+
+        report.updates = {
+          Submitted: report.time,
+          Reviewed: null,
+          "In Progress": null,
+          Resolved: null
+        };
+
+      }
+
+      report.status = status;
+
+      report.updates[status] =
+        new Date().toLocaleString();
+
+      localStorage.setItem(
+        "campusalert",
+        JSON.stringify(state)
+      );
+
+      loadReports();
+
+    }
+
+    window.addEventListener("storage", loadReports);
+
+    loadReports();
+
+  </script>
+
+</body>
+</html>

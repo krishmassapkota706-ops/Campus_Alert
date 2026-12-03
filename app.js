@@ -1,164 +1,200 @@
+
+
+
 // =====================================================
-// CampusAlert — plain JavaScript, no frameworks.
-// Accounts, contacts and reports are stored by the ReportSDState API
-// in its database (personal details encrypted). See api.js.
+// ReportSDState - Student Application
+// HTML, CSS and plain JavaScript.
+// LocalStorage is used for prototype data storage.
 // =====================================================
 
-// ---- Settings ----
+// ===== Settings =====
 
-// Shown until /emergency/config loads. In demo mode the server swaps the
-// number that is actually dialed for a test number.
-let HELP_NUMBER = "605-688-5117";
-let DIAL_NUMBER = "+16056885117";
+const HELP_NUMBER = "605-691-3414";
+const HELP_TEL = HELP_NUMBER.replace(/-/g, "");
 
 const MENTAL_HEALTH_URL =
-  "https://www.sdstate.edu/university-wellbeing/counseling-services";
+  "https://www.sdstate.edu/wellness-center/counseling-services";
 
 const HOLD_MS = 2000;
 
-// Site buttons -> report category stored by the API.
-const CATEGORY_FOR = {
-  "Dorm Issue": "maintenance",
-  "Personal Issue": "other",
-  "Physical Injury": "other",
-  Other: "other"
+const STORAGE_KEY = "campusalert";
+
+const REPORT_STAGES = [
+  "Submitted",
+  "Reviewed",
+  "In Progress",
+  "Resolved"
+];
+
+const STATUS_CLASSES = {
+  Submitted: "status-submitted",
+  Reviewed: "status-reviewed",
+  "In Progress": "status-progress",
+  Resolved: "status-resolved"
 };
 
-// ---- State (loaded from the API, nothing personal is kept in the browser) ----
-
-const state = {
-  user: null,
-  contacts: [],
-  reports: [],
-  config: null,
-  pendingEmail: null
+const STAGE_ESTIMATES = {
+  Submitted: "Report saved",
+  Reviewed: "Target: within 6 hours of submission",
+  "In Progress": "Target: within 24 hours of submission",
+  Resolved: "Target: within 24 hours of work starting"
 };
 
-// ---- Helpers ----
+// ===== Demo Account =====
 
-const $ = (selector) => document.querySelector(selector);
+const DEMO_USER = {
+  name: "Demo Student",
+  studentId: "101234567",
+  email: "demo@jacks.sdstate.edu",
+  phone: "605-555-0142",
+  emergencyName: "Demo Parent",
+  emergencyPhone: "605-555-0199",
+  emergencyRelationship: "Parent"
+};
 
-const $$ = (selector) => document.querySelectorAll(selector);
+// ===== Saved State =====
+
+function loadState() {
+
+  let data;
+
+  try {
+    data = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) || "null"
+    );
+  } catch {
+    data = null;
+  }
+
+  if (!data || typeof data !== "object") {
+    data = {
+      account: null,
+      user: null,
+      reports: []
+    };
+  }
+
+  if (!Array.isArray(data.reports)) {
+    data.reports = [];
+  }
+
+  if (!("account" in data)) {
+    data.account = null;
+  }
+
+  if (!("user" in data)) {
+    data.user = null;
+  }
+
+  return data;
+}
+
+let state = loadState();
+
+function save() {
+
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(state)
+  );
+}
+
+// ===== Helpers =====
+
+const $ = selector =>
+  document.querySelector(selector);
+
+const $$ = selector =>
+  document.querySelectorAll(selector);
 
 function toast(message) {
+
   const t = $("#toast");
 
   t.textContent = message;
   t.classList.add("show");
 
-  clearTimeout(toast.timer);
-
-  toast.timer = setTimeout(() => {
+  setTimeout(() => {
     t.classList.remove("show");
-  }, 3200);
+  }, 2400);
 }
 
-function showError(err) {
-  toast(err instanceof ApiError ? err.detail : "Something went wrong.");
-}
+function makeId(prefix) {
 
-function formatTime(iso) {
-  return iso ? new Date(iso).toLocaleString() : "";
-}
-
-// "Dorm Issue" from the app, or the stored category, e.g. "Maintenance".
-function reportType(report) {
-  const category = report.category || "";
-  return report.issue_type || category.charAt(0).toUpperCase() + category.slice(1);
-}
-
-function formatPhone(e164) {
-  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164 || "");
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : (e164 || "");
-}
-
-// Disable a form's submit button while a request is running.
-async function busy(form, task) {
-  const button = form.querySelector("[type=submit]");
-
-  if (button) button.disabled = true;
-
-  try {
-    return await task();
-  } finally {
-    if (button) button.disabled = false;
+  if (window.crypto && crypto.randomUUID) {
+    return prefix + "-" + crypto.randomUUID()
+      .slice(0, 8)
+      .toUpperCase();
   }
+
+  return prefix + "-" +
+    Math.random().toString(36)
+      .slice(2, 10)
+      .toUpperCase();
 }
 
-// ---- Screen navigation ----
+function formatDate(value) {
+
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return date.toLocaleString();
+}
+
+// ===== Screen Navigation =====
 
 function go(name) {
-
-  $$(".screen").forEach((screen) => {
-    screen.classList.remove("active");
-  });
 
   const target = $("#screen-" + name);
 
   if (!target) return;
 
+  $$(".screen").forEach(screen => {
+    screen.classList.remove("active");
+  });
+
   target.classList.add("active");
 
   window.scrollTo(0, 0);
 
-  if (name === "home") renderHome();
+  if (name === "home") {
+    renderHome();
+  }
 
-  if (name === "profile") fillProfile();
+  if (name === "profile") {
+    fillProfile();
+  }
 
-  if (name !== "calling") stopTimer();
+  if (name !== "calling") {
+    stopTimer();
+  }
 }
 
-// Navigation buttons
-
-document.addEventListener("click", (e) => {
+document.addEventListener("click", e => {
 
   const element = e.target.closest("[data-go]");
 
   if (element) {
     go(element.dataset.go);
   }
-
 });
 
-// ---- Emergency numbers from the server ----
+// ===== Help Number =====
 
-function showHelpNumber() {
+$$(".help-number").forEach(element => {
+  element.textContent = HELP_NUMBER;
+});
 
-  $$(".help-number").forEach((element) => {
-    element.textContent = HELP_NUMBER;
-  });
-
-  $("#call-link").href = "tel:" + DIAL_NUMBER;
-
-}
-
-async function loadConfig() {
-
-  try {
-    const config = await Api.emergencyConfig();
-
-    state.config = config;
-
-    HELP_NUMBER = formatPhone(config.campus_police.phone);
-    DIAL_NUMBER = config.campus_police.dial_number;
-
-    $("#emergency-notice").textContent = config.notice;
-
-    $("#call-note").textContent = config.demo_notice || "";
-
-  } catch {
-    // Keep the built-in number so SOS still works without the server.
-  }
-
-  showHelpNumber();
-
-}
+$("#call-link").href = "tel:" + HELP_TEL;
 
 // =====================================================
 // INPUT VALIDATION
 // =====================================================
-
-// Names: letters, spaces, apostrophes, periods and hyphens only.
 
 function attachNameValidation(input) {
 
@@ -170,11 +206,8 @@ function attachNameValidation(input) {
       /[^A-Za-zÀ-ÖØ-öø-ÿ' .-]/g,
       ""
     );
-
   });
 }
-
-// Phone numbers: numbers and standard phone symbols only.
 
 function attachPhoneValidation(input) {
 
@@ -187,17 +220,12 @@ function attachPhoneValidation(input) {
       ""
     );
 
-    // Plus sign only allowed at the beginning.
-
     input.value = input.value.replace(
       /(?!^)\+/g,
       ""
     );
-
   });
 }
-
-// Apply validation to all relevant fields.
 
 $$('input[name="name"], input[name="emergencyName"]')
   .forEach(attachNameValidation);
@@ -206,219 +234,147 @@ $$('input[name="phone"], input[name="emergencyPhone"]')
   .forEach(attachPhoneValidation);
 
 // =====================================================
-// SESSION
-// =====================================================
-
-async function loadSession() {
-
-  const [user, contacts] = await Promise.all([
-    Api.me(),
-    Api.contacts()
-  ]);
-
-  state.user = user;
-  state.contacts = contacts.contacts;
-
-}
-
-async function signedIn(tokens) {
-
-  Tokens.set(tokens);
-
-  await loadSession();
-
-  go("home");
-
-}
-
-// =====================================================
 // LOGIN AND SIGNUP
 // =====================================================
 
-// Demo login: the seeded demo student on the server.
+// Demo Login
 
-$("#btn-demo").onclick = async () => {
+$("#btn-demo").onclick = () => {
 
-  try {
-    await signedIn(await Api.demoLogin());
+  state = loadState();
 
-    $("#login-form").reset();
+  state.user = {
+    ...DEMO_USER,
+    isDemo: true
+  };
 
-  } catch (err) {
-    showError(err);
+  save();
+
+  $("#login-form").reset();
+
+  go("home");
+};
+
+// Registered Student Login
+
+$("#login-form").onsubmit = e => {
+
+  e.preventDefault();
+
+  state = loadState();
+
+  const email =
+    $("#login-email").value.trim().toLowerCase();
+
+  const password =
+    $("#login-password").value;
+
+  if (!state.account) {
+
+    toast(
+      "No account found. Please create an account first."
+    );
+
+    return;
   }
 
+  if (
+    state.account.email.toLowerCase() !== email ||
+    state.account.password !== password
+  ) {
+
+    toast("Incorrect email or password.");
+
+    return;
+  }
+
+  state.user = {
+    ...state.account,
+    isDemo: false
+  };
+
+  delete state.user.password;
+
+  save();
+
+  e.target.reset();
+
+  toast("Login successful!");
+
+  go("home");
 };
 
-// LOGIN
+// Create Student Account
 
-$("#login-form").onsubmit = (e) => {
+$("#signup-form").onsubmit = e => {
 
   e.preventDefault();
 
-  const email = $("#login-email").value.trim().toLowerCase();
-
-  const password = $("#login-password").value;
-
-  busy(e.target, async () => {
-
-    try {
-      await signedIn(await Api.login(email, password));
-
-      e.target.reset();
-
-      toast("Login successful!");
-
-    } catch (err) {
-
-      if (err.code === "email_not_verified") {
-        startVerify(email, null);
-        toast("Verify your email to finish signing up.");
-        return;
-      }
-
-      showError(err);
-    }
-
-  });
-
-};
-
-// SIGNUP
-
-$("#signup-form").onsubmit = (e) => {
-
-  e.preventDefault();
+  state = loadState();
 
   const data = Object.fromEntries(
     new FormData(e.target)
   );
 
-  // Check passwords.
-
   if (data.password !== data.confirmPassword) {
 
     toast("Passwords do not match.");
 
-    $("#signup-form [name='confirmPassword']").focus();
+    $("#signup-form [name='confirmPassword']")
+      .focus();
 
     return;
   }
 
-  const email = data.email.trim().toLowerCase();
+  if (
+    state.account &&
+    state.account.email.toLowerCase() ===
+    data.email.trim().toLowerCase()
+  ) {
 
-  busy(e.target, async () => {
+    toast("An account with this email already exists.");
 
-    try {
-      const result = await Api.register({
-        email,
-        password: data.password,
-        name: data.name.trim(),
-        phone: data.phone,
-        student_id: data.studentId.trim()
-      });
-
-      // The emergency contact is saved once the account is verified.
-      sessionStorage.setItem("campusalert.pendingContact." + email, JSON.stringify({
-        name: data.emergencyName.trim(),
-        phone: data.emergencyPhone,
-        relationship: data.emergencyRelationship
-      }));
-
-      e.target.reset();
-
-      startVerify(email, result.demo_code);
-
-    } catch (err) {
-      showError(err);
-    }
-
-  });
-
-};
-
-// VERIFY EMAIL
-
-function startVerify(email, demoCode) {
-
-  state.pendingEmail = email;
-
-  $("#verify-email").textContent = email;
-
-  showDemoCode(demoCode);
-
-  go("verify");
-
-}
-
-function showDemoCode(code) {
-
-  $("#demo-code-box").hidden = !code;
-
-  $("#demo-code").textContent = code || "";
-
-  if (code) $("#verify-form").elements.code.value = code;
-
-}
-
-$("#verify-form").onsubmit = (e) => {
-
-  e.preventDefault();
-
-  const email = state.pendingEmail;
-
-  const code = e.target.elements.code.value.trim();
-
-  busy(e.target, async () => {
-
-    try {
-      Tokens.set(await Api.verifyEmail(email, code));
-
-      // Save the emergency contact entered during signup.
-      const key = "campusalert.pendingContact." + email;
-      const contact = JSON.parse(sessionStorage.getItem(key) || "null");
-
-      if (contact) {
-        await Api.addContact(contact);
-        sessionStorage.removeItem(key);
-      }
-
-      await loadSession();
-
-      e.target.reset();
-
-      toast("Account created and saved!");
-
-      go("home");
-
-    } catch (err) {
-      showError(err);
-    }
-
-  });
-
-};
-
-$("#btn-resend").onclick = async () => {
-
-  try {
-    const result = await Api.resendCode(state.pendingEmail);
-
-    showDemoCode(result.demo_code);
-
-    toast("We sent a new code.");
-
-  } catch (err) {
-    showError(err);
+    return;
   }
 
+  // This prototype supports one registered account.
+  if (state.account) {
+
+    toast("This browser already has a registered account.");
+
+    return;
+  }
+
+  delete data.confirmPassword;
+
+  data.name = data.name.trim();
+  data.studentId = data.studentId.trim();
+  data.email = data.email.trim().toLowerCase();
+  data.emergencyName = data.emergencyName.trim();
+
+  state.account = { ...data };
+
+  state.user = {
+    ...data,
+    isDemo: false
+  };
+
+  delete state.user.password;
+
+  save();
+
+  e.target.reset();
+
+  toast("Account created successfully!");
+
+  go("home");
 };
 
 // =====================================================
-// HOME SCREEN
+// HOME SCREEN AND REPORT TRACKING
 // =====================================================
 
-async function renderHome() {
+function renderHome() {
 
   if (!state.user) {
 
@@ -435,15 +391,32 @@ async function renderHome() {
 
   const list = $("#report-list");
 
-  try {
-    state.reports = (await Api.reports(5)).reports;
-  } catch (err) {
-    showError(err);
-  }
+  // Remember which report timelines are open.
+  const openReports = new Set(
+    Array.from(
+      list.querySelectorAll(
+        ".report-tracker:not([hidden])"
+      )
+    ).map(tracker => tracker.dataset.reportId)
+  );
 
   list.innerHTML = "";
 
-  if (!state.reports.length) {
+  // Display only reports belonging to the current user.
+
+  const studentReports = state.reports.filter(report => {
+
+    if (report.ownerEmail) {
+
+      return report.ownerEmail.toLowerCase() ===
+        state.user.email.toLowerCase();
+    }
+
+    // Support older reports without an ownerEmail.
+    return report.studentId === state.user.studentId;
+  });
+
+  if (!studentReports.length) {
 
     const empty = document.createElement("li");
 
@@ -456,62 +429,241 @@ async function renderHome() {
     return;
   }
 
-  state.reports.forEach((report) => {
+  studentReports.forEach(report => {
 
     const li = document.createElement("li");
 
-    const left = document.createElement("span");
+    const status = REPORT_STAGES.includes(report.status)
+      ? report.status
+      : "Submitted";
 
-    const type = document.createElement("b");
+    const currentStage =
+      REPORT_STAGES.indexOf(status);
 
-    type.textContent = reportType(report);
+    // Report heading and current status.
 
-    const br = document.createElement("br");
+    const header = document.createElement("div");
 
-    const location = document.createElement("span");
+    header.className = "report-header";
 
-    location.className = "small";
+    const title = document.createElement("b");
 
-    location.textContent = report.location;
+    title.textContent = report.type;
 
-    const right = document.createElement("span");
+    const badge = document.createElement("span");
 
-    right.className = "small";
+    badge.className =
+      "status-badge " + STATUS_CLASSES[status];
 
-    right.textContent = report.reference_id;
+    badge.textContent = status;
 
-    left.append(type, br, location);
+    header.append(title, badge);
 
-    li.append(left, right);
+    // Location.
+
+    const location = document.createElement("p");
+
+    location.className = "small report-location";
+
+    location.textContent =
+      "Location: " + report.location;
+
+    // Reference ID.
+
+    const reference = document.createElement("p");
+
+    reference.className = "report-reference";
+
+    reference.textContent =
+      "Reference: " + report.id;
+
+    // Submission date.
+
+    const date = document.createElement("p");
+
+    date.className = "report-date";
+
+    date.textContent =
+      "Submitted: " +
+      formatDate(report.createdAt || report.time);
+
+    // Tracking button.
+
+    const trackingButton =
+      document.createElement("button");
+
+    trackingButton.type = "button";
+
+    trackingButton.className = "tracking-toggle";
+
+    // Tracking timeline.
+
+    const tracker = document.createElement("div");
+
+    tracker.className = "report-tracker";
+
+    tracker.dataset.reportId = report.id;
+
+    tracker.hidden = !openReports.has(report.id);
+
+    trackingButton.textContent = tracker.hidden
+      ? "View Report Progress ▼"
+      : "Hide Report Progress ▲";
+
+    trackingButton.setAttribute(
+      "aria-expanded",
+      String(!tracker.hidden)
+    );
+
+    trackingButton.onclick = () => {
+
+      tracker.hidden = !tracker.hidden;
+
+      trackingButton.textContent = tracker.hidden
+        ? "View Report Progress ▼"
+        : "Hide Report Progress ▲";
+
+      trackingButton.setAttribute(
+        "aria-expanded",
+        String(!tracker.hidden)
+      );
+    };
+
+    // Create each tracking stage.
+
+    REPORT_STAGES.forEach((stage, index) => {
+
+      const step = document.createElement("div");
+
+      step.className = "tracker-step";
+
+      const dot = document.createElement("span");
+
+      dot.className = "tracker-dot";
+
+      if (index <= currentStage) {
+
+        step.classList.add("completed");
+
+        dot.textContent = "✓";
+
+      } else if (index === currentStage + 1) {
+
+        step.classList.add("current");
+
+        dot.textContent = "•";
+
+      } else {
+
+        dot.textContent = "•";
+      }
+
+      const label = document.createElement("b");
+
+      label.textContent = stage;
+
+      const timestamp = document.createElement("p");
+
+      if (report.updates?.[stage]) {
+
+        timestamp.textContent =
+          formatDate(report.updates[stage]);
+
+      } else if (stage === "Submitted") {
+
+        timestamp.textContent =
+          formatDate(report.createdAt || report.time);
+
+      } else if (index <= currentStage) {
+
+        timestamp.textContent =
+          "Completed - timestamp unavailable";
+
+      } else {
+
+        timestamp.textContent =
+          STAGE_ESTIMATES[stage];
+      }
+
+      step.append(dot, label, timestamp);
+
+      tracker.appendChild(step);
+    });
+
+    // Display the latest staff message.
+
+    if (report.staffNote) {
+
+      const note = document.createElement("div");
+
+      note.className = "report-note";
+
+      const noteTitle = document.createElement("b");
+
+      noteTitle.textContent = "Latest Staff Update";
+
+      const noteText = document.createElement("p");
+
+      noteText.textContent = report.staffNote;
+
+      note.append(noteTitle, noteText);
+
+      tracker.appendChild(note);
+    }
+
+    // Explain that response times are estimated.
+
+    const disclaimer = document.createElement("p");
+
+    disclaimer.className = "report-note";
+
+    disclaimer.textContent =
+      "Response times are estimates, not guarantees. " +
+      "Statuses are manually updated by staff in the prototype.";
+
+    tracker.appendChild(disclaimer);
+
+    li.append(
+      header,
+      location,
+      reference,
+      date,
+      trackingButton,
+      tracker
+    );
 
     list.appendChild(li);
-
   });
-
 }
 
 // =====================================================
-// SOS BUTTON — HOLD FOR 2 SECONDS
+// SOS BUTTON
 // =====================================================
 
 const sosBtn = $("#sos-btn");
 
 let holdTimer = null;
+let holdCompleted = false;
 
 function startHold(e) {
 
   e.preventDefault();
 
+  clearTimeout(holdTimer);
+
+  holdCompleted = false;
+
   sosBtn.classList.add("holding");
 
   holdTimer = setTimeout(() => {
+
+    holdCompleted = true;
 
     sosBtn.classList.remove("holding");
 
     startCall();
 
   }, HOLD_MS);
-
 }
 
 function cancelHold() {
@@ -519,30 +671,44 @@ function cancelHold() {
   clearTimeout(holdTimer);
 
   sosBtn.classList.remove("holding");
-
 }
 
-sosBtn.addEventListener("pointerdown", startHold);
+sosBtn.addEventListener(
+  "pointerdown",
+  startHold
+);
 
-["pointerup", "pointerleave", "pointercancel"].forEach((eventName) => {
+[
+  "pointerup",
+  "pointerleave",
+  "pointercancel"
+].forEach(eventName => {
 
-  sosBtn.addEventListener(eventName, cancelHold);
-
+  sosBtn.addEventListener(
+    eventName,
+    cancelHold
+  );
 });
 
 sosBtn.addEventListener("click", () => {
 
-  toast("Keep holding the SOS button for 2 seconds");
+  if (!holdCompleted) {
 
+    toast(
+      "Keep holding the SOS button for 2 seconds"
+    );
+  }
 });
 
 // =====================================================
-// CALLING SCREEN AND TIMER
+// CALLING SCREEN
 // =====================================================
 
 let timerInterval = null;
 
 function startCall() {
+
+  stopTimer();
 
   go("calling");
 
@@ -567,13 +733,7 @@ function startCall() {
 
   }, 1000);
 
-  // Record the action, but never wait on the server to place a call.
-  Api.emergencyEvent("call_campus_police").catch(() => {});
-
-  // Opens the phone dialer (a test number in demo mode).
-
-  window.location.href = "tel:" + DIAL_NUMBER;
-
+  window.location.href = "tel:" + HELP_TEL;
 }
 
 function stopTimer() {
@@ -581,7 +741,6 @@ function stopTimer() {
   clearInterval(timerInterval);
 
   timerInterval = null;
-
 }
 
 // =====================================================
@@ -590,26 +749,24 @@ function stopTimer() {
 
 function getGPS() {
 
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
 
     if (!navigator.geolocation) {
 
       return resolve(null);
-
     }
 
     navigator.geolocation.getCurrentPosition(
 
-      (position) => {
+      position => {
 
         resolve({
 
-          lat: Number(position.coords.latitude.toFixed(5)),
+          lat: position.coords.latitude.toFixed(5),
 
-          lng: Number(position.coords.longitude.toFixed(5))
+          lng: position.coords.longitude.toFixed(5)
 
         });
-
       },
 
       () => resolve(null),
@@ -618,46 +775,46 @@ function getGPS() {
         enableHighAccuracy: true,
         timeout: 8000
       }
-
     );
-
   });
-
 }
 
-// GPS BUTTONS
-
-$$(".use-gps").forEach((btn) => {
+$$(".use-gps").forEach(btn => {
 
   btn.onclick = async () => {
 
     btn.textContent = "Locating…";
 
+    btn.disabled = true;
+
     const position = await getGPS();
 
-    const input = btn.parentElement.querySelector(".loc-input");
+    const input =
+      btn.parentElement.querySelector(".loc-input");
 
-    input.value = position
-      ? `GPS ${position.lat}, ${position.lng}`
-      : "SDSU Campus, Brookings SD";
+    if (position) {
+
+      input.value =
+        `GPS ${position.lat}, ${position.lng}`;
+
+    } else {
+
+      toast(
+        "GPS unavailable. Please enter your location manually."
+      );
+    }
 
     btn.textContent = "📍 Use my GPS";
 
-    if (!position) {
-
-      toast("Location unavailable — using campus default.");
-
-    }
-
+    btn.disabled = false;
   };
-
 });
 
 // =====================================================
 // EMERGENCY QUICK REPORT
 // =====================================================
 
-$("#emergency-form").onsubmit = (e) => {
+$("#emergency-form").onsubmit = e => {
 
   e.preventDefault();
 
@@ -665,31 +822,30 @@ $("#emergency-form").onsubmit = (e) => {
     new FormData(e.target)
   );
 
-  busy(e.target, async () => {
+  const report = addReport(
 
-    try {
-      const { report } = await Api.submitReport({
-        category: "emergency",
-        issue_type: "Emergency",
-        location: data.location,
-        details: data.description
-      });
+    "Emergency",
 
-      e.target.reset();
+    data.location,
 
-      showDone(
-        "Report Sent",
-        "Saved to the database. This prototype does not notify emergency services. Call 911 for a real emergency.",
-        report,
-        { Description: data.description }
-      );
-
-    } catch (err) {
-      showError(err);
+    {
+      Description: data.description
     }
+  );
 
-  });
+  if (!report) return;
 
+  e.target.reset();
+
+  showDone(
+
+    "Emergency Report Saved",
+
+    "This prototype does not notify emergency services. " +
+    "Call 911 for a real emergency.",
+
+    report
+  );
 };
 
 // =====================================================
@@ -698,7 +854,7 @@ $("#emergency-form").onsubmit = (e) => {
 
 let currentCategory = "";
 
-$$(".cat[data-cat]").forEach((btn) => {
+$$(".cat[data-cat]").forEach(btn => {
 
   btn.onclick = () => {
 
@@ -707,68 +863,167 @@ $$(".cat[data-cat]").forEach((btn) => {
     $("#cat-tag").textContent = currentCategory;
 
     go("nonemergency-form");
-
   };
-
 });
 
-// Mental health resources
+// Mental Health Resources
 
 $("#btn-mental").onclick = () => {
 
   window.open(
+
     MENTAL_HEALTH_URL,
+
     "_blank",
+
     "noopener"
   );
-
 };
 
-// Submit non-emergency report
+// Submit Non-Emergency Report
 
-$("#nonemergency-form").onsubmit = (e) => {
+$("#nonemergency-form").onsubmit = e => {
 
   e.preventDefault();
+
+  if (!currentCategory) {
+
+    go("categories");
+
+    return;
+  }
 
   const data = Object.fromEntries(
     new FormData(e.target)
   );
 
-  busy(e.target, async () => {
+  const report = addReport(
 
-    try {
-      const { report } = await Api.submitReport({
-        category: CATEGORY_FOR[currentCategory] || "other",
-        issue_type: currentCategory,
-        location: data.location,
-        details: `${data.description}\n\nPeople involved: ${data.people}`
-      });
+    currentCategory,
 
-      e.target.reset();
+    data.location,
 
-      showDone(
-        "Report Submitted",
-        "Saved to the database. Save your reference ID to follow up. This prototype does not send the report to SDSU.",
-        report,
-        {
-          "People involved": data.people,
-          Description: data.description
-        }
-      );
+    {
+      "People involved": data.people,
 
-    } catch (err) {
-      showError(err);
+      Description: data.description
     }
+  );
 
-  });
+  if (!report) return;
 
+  e.target.reset();
+
+  showDone(
+
+    "Report Submitted",
+
+    "Track your report in Recent Reports. " +
+    "This prototype stores reports locally and does not send them to SDSU.",
+
+    report
+  );
 };
 
 // =====================================================
-// REPORT CONFIRMATION (only after the API saved it)
+// SAVE REPORT WITH INITIAL STATUS
 // =====================================================
 
-function showRows(rows) {
+function addReport(type, location, extra) {
+
+  state = loadState();
+
+  if (!state.user) {
+
+    toast("Please sign in first.");
+
+    go("login");
+
+    return null;
+  }
+
+  const now = new Date().toISOString();
+
+  const report = {
+
+    id: makeId(
+      type === "Emergency" ? "EMG" : "NEM"
+    ),
+
+    type,
+
+    location,
+
+    extra,
+
+    name: state.user.name,
+
+    studentId: state.user.studentId,
+
+    ownerEmail: state.user.email,
+
+    time: formatDate(now),
+
+    createdAt: now,
+
+    status: "Submitted",
+
+    updates: {
+
+      Submitted: now,
+
+      Reviewed: null,
+
+      "In Progress": null,
+
+      Resolved: null
+    },
+
+    staffNote: "",
+
+    statusHistory: [
+
+      {
+        status: "Submitted",
+
+        updatedAt: now,
+
+        updatedBy: "Student"
+      }
+    ]
+  };
+
+  state.reports.unshift(report);
+
+  save();
+
+  return report;
+}
+
+// =====================================================
+// REPORT CONFIRMATION
+// =====================================================
+
+function showDone(title, subtitle, report) {
+
+  $("#done-title").textContent = title;
+
+  $("#done-sub").textContent = subtitle;
+
+  const rows = {
+
+    Reference: report.id,
+
+    Type: report.type,
+
+    Location: report.location,
+
+    ...report.extra,
+
+    Status: report.status,
+
+    Time: report.time
+  };
 
   const container = $("#done-rows");
 
@@ -789,156 +1044,103 @@ function showRows(rows) {
     row.append(label, content);
 
     container.appendChild(row);
-
-  });
-
-}
-
-function showDone(title, subtitle, report, extra) {
-
-  $("#done-title").textContent = title;
-
-  $("#done-sub").textContent = subtitle;
-
-  showRows({
-
-    Reference: report.reference_id,
-
-    Type: reportType(report),
-
-    Location: report.location,
-
-    ...extra,
-
-    Status: report.status,
-
-    Time: formatTime(report.created_at)
-
   });
 
   go("done");
-
 }
 
 // =====================================================
-// LIVE LOCATION — confirm the recipient, then send once
+// LIVE LOCATION SHARING
 // =====================================================
-
-let sharePosition = null;
 
 $("#btn-location").onclick = async () => {
 
+  if (!state.user) return;
+
   go("location");
 
-  const contact = state.contacts[0];
+  $("#loc-status").textContent =
+    "Finding your location…";
 
-  const shareBtn = $("#btn-share");
+  const sms = $("#sms-link");
 
-  shareBtn.disabled = true;
+  sms.removeAttribute("href");
 
-  $("#loc-label-field").hidden = true;
+  sms.style.pointerEvents = "none";
 
-  if (!contact) {
+  sms.style.opacity = ".5";
 
-    $("#loc-recipient").textContent =
-      "Add an emergency contact in your profile first.";
+  const position = await getGPS();
 
-    $("#loc-status").textContent = "No recipient yet.";
+  if (
+    !$("#screen-location").classList.contains("active")
+    || !state.user
+  ) {
+    return;
+  }
+
+  if (!position) {
+
+    $("#loc-status").textContent =
+      "GPS unavailable. Unable to determine your location.";
+
+    toast("Please enable location services and try again.");
 
     return;
   }
 
-  $("#loc-recipient").innerHTML = "";
+  const where =
+    `https://maps.google.com/?q=${position.lat},${position.lng}`;
 
-  $("#loc-recipient").append(
-    "Send your location to ",
-    Object.assign(document.createElement("b"), { textContent: contact.name }),
-    ` (${formatPhone(contact.phone)})?`
-  );
+  $("#loc-status").textContent =
+    `GPS position: ${position.lat}, ${position.lng}`;
 
-  $("#loc-status").textContent = "Finding your location…";
+  const body =
+    `ReportSDState: ${state.user.name} ` +
+    `(${state.user.studentId}) shared their location: ${where}`;
 
-  sharePosition = await getGPS();
+  sms.href =
+    `sms:${HELP_TEL}?&body=${encodeURIComponent(body)}`;
 
-  if (sharePosition) {
+  sms.style.pointerEvents = "";
 
-    $("#loc-status").textContent =
-      `GPS position: ${sharePosition.lat}, ${sharePosition.lng}`;
+  sms.style.opacity = "1";
 
-  } else {
+  sms.onclick = () => {
 
-    $("#loc-status").textContent =
-      "GPS unavailable. Tell your contact where you are instead.";
+    setTimeout(() => {
 
-    $("#loc-label-field").hidden = false;
+      $("#done-title").textContent =
+        "Location Text Opened";
 
-    $("#loc-label").value = "";
+      $("#done-sub").textContent =
+        "Check your messaging app and send the text " +
+        "to share your location.";
 
-  }
+      $("#done-rows").innerHTML = "";
 
-  shareBtn.disabled = false;
+      const row = document.createElement("div");
 
-};
+      const label = document.createElement("span");
 
-$("#btn-share").onclick = async () => {
+      label.textContent = "To";
 
-  const contact = state.contacts[0];
+      const value = document.createElement("span");
 
-  const label = $("#loc-label").value.trim();
+      value.textContent = HELP_NUMBER;
 
-  if (!sharePosition && !label) {
+      row.append(label, value);
 
-    toast("Enter where you are.");
+      $("#done-rows").appendChild(row);
 
-    $("#loc-label").focus();
+      go("done");
 
-    return;
-  }
-
-  const body = { contact_id: contact.id };
-
-  if (sharePosition) {
-    body.latitude = sharePosition.lat;
-    body.longitude = sharePosition.lng;
-  }
-
-  if (label) body.location_label = label;
-
-  $("#btn-share").disabled = true;
-
-  try {
-    const result = await Api.shareLocation(body);
-
-    $("#done-title").textContent =
-      result.status === "simulated" ? "Location Text Simulated" : "Location Sent";
-
-    $("#done-sub").textContent = result.message;
-
-    showRows({
-      To: `${result.recipient.name} (${formatPhone(result.recipient.phone)})`,
-      Message: result.text,
-      "Saved in database": result.stored ? "Yes" : "No — sent once, never stored"
-    });
-
-    go("done");
-
-  } catch (err) {
-
-    // Live SMS failed: let the phone's messaging app send the same text.
-    if (err.code === "sms_unavailable") {
-      toast(err.message);
-    } else {
-      showError(err);
-    }
-
-  } finally {
-    $("#btn-share").disabled = false;
-  }
-
+    }, 600);
+  };
 };
 
 // =====================================================
-// PROFILE — LOAD STUDENT INFORMATION
+// PROFILE
 // =====================================================
 
 function fillProfile() {
@@ -952,292 +1154,137 @@ function fillProfile() {
 
   const form = $("#profile-form");
 
-  const contact = state.contacts[0] || {};
+  const fields = [
 
-  const values = {
+    "name",
 
-    name: state.user.name,
+    "studentId",
 
-    studentId: state.user.student_id,
+    "email",
 
-    email: state.user.email,
+    "phone",
 
-    phone: formatPhone(state.user.phone),
+    "emergencyName",
 
-    emergencyName: contact.name,
+    "emergencyPhone",
 
-    emergencyPhone: formatPhone(contact.phone),
+    "emergencyRelationship"
+  ];
 
-    emergencyRelationship: contact.relationship
-
-  };
-
-  Object.entries(values).forEach(([key, value]) => {
+  fields.forEach(key => {
 
     if (form.elements[key]) {
 
-      form.elements[key].value = value || "";
-
+      form.elements[key].value =
+        state.user[key] || "";
     }
-
   });
-
-  $("#btn-all-data").hidden = state.user.role !== "maintainer";
-
 }
 
-// =====================================================
-// PROFILE — SAVE CHANGES
-// =====================================================
+// Save Profile
 
-$("#profile-form").onsubmit = (e) => {
+$("#profile-form").onsubmit = e => {
 
   e.preventDefault();
+
+  state = loadState();
+
+  if (!state.user) {
+
+    go("login");
+
+    return;
+  }
 
   const updated = Object.fromEntries(
     new FormData(e.target)
   );
 
-  busy(e.target, async () => {
+  // Preserve the account identity used for report tracking.
 
-    try {
-      state.user = await Api.updateMe({
-        name: updated.name.trim(),
-        phone: updated.phone,
-        student_id: updated.studentId.trim()
-      });
+  updated.email = state.user.email;
 
-      const contact = {
-        name: updated.emergencyName.trim(),
-        phone: updated.emergencyPhone,
-        relationship: updated.emergencyRelationship
-      };
+  updated.studentId = state.user.studentId;
 
-      if (state.contacts[0]) {
-        await Api.updateContact(state.contacts[0].id, contact);
-      } else {
-        await Api.addContact(contact);
-      }
+  state.user = {
 
-      state.contacts = (await Api.contacts()).contacts;
+    ...state.user,
 
-      toast("Profile saved to the database.");
+    ...updated
+  };
 
-      go("home");
+  if (state.account && !state.user.isDemo) {
 
-    } catch (err) {
-      showError(err);
-    }
+    state.account = {
 
-  });
+      ...state.account,
 
-};
-
-// =====================================================
-// STORED DATA — show rows exactly as the database holds them
-// =====================================================
-
-const TABLE_TITLES = {
-  users: "Account (users)",
-  emergency_contacts: "Emergency contacts",
-  reports: "Reports",
-  emergency_events: "Emergency actions"
-};
-
-function renderStoredData(title, data) {
-
-  $("#data-title").textContent = title;
-
-  const summary = $("#data-summary");
-
-  summary.innerHTML = "";
-
-  [
-    ["Database", data.database],
-    ["Showing", data.scope],
-    ["Encryption", data.cipher],
-    ["Key", data.key_location],
-    ["Passwords", data.passwords],
-    ["Location", data.not_stored]
-  ].forEach(([label, value]) => {
-
-    const row = document.createElement("div");
-
-    row.append(
-      Object.assign(document.createElement("span"), { textContent: label }),
-      Object.assign(document.createElement("span"), { textContent: value })
-    );
-
-    summary.appendChild(row);
-
-  });
-
-  const container = $("#data-tables");
-
-  container.innerHTML = "";
-
-  data.tables.forEach((table) => {
-
-    const section = document.createElement("div");
-
-    section.className = "db-table";
-
-    const heading = document.createElement("h3");
-
-    const total = table.total_rows !== undefined ? table.total_rows : table.rows.length;
-
-    const count = total === 1 ? "1 row" : `${total} rows`;
-
-    heading.append(
-      TABLE_TITLES[table.table] || table.table,
-      Object.assign(document.createElement("span"), { className: "small", textContent: count })
-    );
-
-    section.appendChild(heading);
-
-    if (!table.rows.length) {
-      section.appendChild(
-        Object.assign(document.createElement("p"), { className: "small", textContent: "No rows yet." })
-      );
-    }
-
-    table.rows.forEach((cells) => {
-
-      const row = document.createElement("div");
-
-      row.className = "db-row";
-
-      cells.forEach((cell) => {
-
-        const line = document.createElement("div");
-
-        line.className = "db-cell " + cell.kind;
-
-        const col = document.createElement("span");
-
-        col.className = "col";
-
-        col.textContent = cell.column;
-
-        const stored = document.createElement("span");
-
-        stored.className = "stored";
-
-        stored.textContent = cell.stored === null ? "NULL" : cell.stored;
-
-        line.append(col, stored);
-
-        if (cell.kind !== "plain") {
-
-          const badge = document.createElement("span");
-
-          badge.className = "kind " + cell.kind;
-
-          badge.textContent = cell.kind === "encrypted" ? "Encrypted" : "Hashed";
-
-          col.append(document.createElement("br"), badge);
-
-        }
-
-        if (cell.decrypted !== undefined) {
-
-          const plain = document.createElement("span");
-
-          plain.className = "decrypted";
-
-          plain.textContent = "→ " + cell.decrypted;
-
-          line.appendChild(plain);
-
-        }
-
-        row.appendChild(line);
-
-      });
-
-      section.appendChild(row);
-
-    });
-
-    container.appendChild(section);
-
-  });
-
-  go("data");
-
-}
-
-$("#btn-my-data").onclick = async () => {
-
-  try {
-    renderStoredData("My stored data", await Api.myData());
-  } catch (err) {
-    showError(err);
+      ...updated
+    };
   }
 
-};
+  save();
 
-$("#btn-all-data").onclick = async () => {
+  toast("Profile saved successfully.");
 
-  try {
-    renderStoredData("Database view", await Api.database());
-  } catch (err) {
-    showError(err);
-  }
-
+  go("home");
 };
 
 // =====================================================
 // SIGN OUT
 // =====================================================
 
-$("#btn-signout").onclick = async () => {
+$("#btn-signout").onclick = () => {
 
-  try {
-    await Api.logout();
-  } catch {
-    // Signing out locally is enough if the server can't be reached.
-  }
-
-  Tokens.clear();
+  state = loadState();
 
   state.user = null;
 
-  state.contacts = [];
-
-  state.reports = [];
+  save();
 
   $("#login-form").reset();
 
   go("login");
-
 };
+
+// =====================================================
+// AUTOMATIC REPORT STATUS SYNCHRONIZATION
+// =====================================================
+
+// When a staff member updates a report in another tab,
+// the student application automatically reloads the data.
+
+window.addEventListener("storage", event => {
+
+  if (event.key === STORAGE_KEY) {
+
+    state = loadState();
+
+    if (
+      $("#screen-home").classList.contains("active")
+    ) {
+
+      renderHome();
+    }
+  }
+});
+
+// Refresh report information when returning to the tab.
+
+window.addEventListener("focus", () => {
+
+  state = loadState();
+
+  if (
+    $("#screen-home").classList.contains("active")
+  ) {
+
+    renderHome();
+  }
+});
 
 // =====================================================
 // START APPLICATION
 // =====================================================
 
-(async () => {
-
-  // The prototype used to keep everything in localStorage; clear that copy.
-  localStorage.removeItem("campusalert");
-
-  showHelpNumber();
-
-  loadConfig();
-
-  if (Tokens.get()) {
-
-    try {
-      await loadSession();
-      go("home");
-      return;
-    } catch {
-      Tokens.clear();
-    }
-
-  }
-
-  go("login");
-
-})();
+go(state.user ? "home" : "login");
