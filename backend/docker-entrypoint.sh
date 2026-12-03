@@ -6,5 +6,7 @@ set -e
 export FLASK_APP=wsgi
 flask init-db
 flask seed-resources
+# Class demo: create the demo student/maintainer that the "demo student" button uses.
+case "$DEMO_LOGIN" in true|1|yes) flask seed-db ;; esac
 
 exec "$@"

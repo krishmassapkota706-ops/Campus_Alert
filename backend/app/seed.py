@@ -38,14 +38,20 @@ def seed_demo_data() -> dict[str, int]:
     index = cipher.blind_index(str(student.id))
     if not db.session.scalar(db.select(Report).filter_by(reporter_ref_idx=index).limit(1)):
         samples = [
-            (ReportCategory.MAINTENANCE, "Hansen Hall, Room 214", "Heater not working."),
-            (ReportCategory.CRIME, "Lot near the Union", "Bike lock cut overnight."),
+            (
+                ReportCategory.MAINTENANCE,
+                "Dorm Issue",
+                "Hansen Hall, Room 214",
+                "Heater not working.",
+            ),
+            (ReportCategory.CRIME, "Theft", "Lot near the Union", "Bike lock cut overnight."),
         ]
-        for category, location, details in samples:
+        for category, issue_type, location, details in samples:
             db.session.add(
                 Report(
                     reference_id=new_reference_id(category),
                     category=category,
+                    issue_type=issue_type,
                     location_text=location,
                     details=details,
                     reporter_ref_enc=cipher.encrypt(str(student.id)),
