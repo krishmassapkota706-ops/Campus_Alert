@@ -25,6 +25,9 @@ def seed_demo_data() -> dict[str, int]:
         DEMO_MAINTAINER_EMAIL, "Demo Maintainer", None, Role.MAINTAINER, password, created
     )
 
+    if not student.student_id:
+        student.student_id = "100000001"
+
     if not student.contacts:
         student.contacts.append(
             EmergencyContact(name="Demo Contact", phone="+16055550199", relationship_label="Parent")

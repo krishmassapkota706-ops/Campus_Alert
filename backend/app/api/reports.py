@@ -18,6 +18,7 @@ MAX_PER_PAGE = 100
 
 class ReportBody(Schema):
     category: ReportCategory
+    issue_type: str | None = Field(default=None, min_length=1, max_length=50)
     location: str = Field(min_length=1, max_length=200)
     details: str = Field(min_length=1, max_length=1000)
 
@@ -58,7 +59,9 @@ def _page_body(items: list[dict], total: int, page: int, per_page: int) -> dict:
 @jwt_required()
 def submit_report():
     body = parse_body(ReportBody)
-    report = service.submit_report(current_user, body.category, body.location, body.details)
+    report = service.submit_report(
+        current_user, body.category, body.location, body.details, body.issue_type
+    )
     return {
         "report": report.to_dict(),
         "message": f"Report received. Your reference ID is {report.reference_id}.",

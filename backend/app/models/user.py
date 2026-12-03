@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..extensions import db
-from .types import UTCDateTime, isoformat, str_enum, utcnow
+from .types import EncryptedText, UTCDateTime, isoformat, str_enum, utcnow
 
 
 class Role(StrEnum):
@@ -21,8 +21,11 @@ class User(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    name: Mapped[str] = mapped_column(String(100))
-    phone: Mapped[str | None] = mapped_column(String(20))
+    # Personal details are encrypted at rest (see EncryptedText). Email stays plain
+    # because it is the sign-in identifier and must be unique and searchable.
+    name: Mapped[str] = mapped_column(EncryptedText)
+    phone: Mapped[str | None] = mapped_column(EncryptedText)
+    student_id: Mapped[str | None] = mapped_column(EncryptedText)
     role: Mapped[Role] = mapped_column(str_enum(Role), default=Role.STUDENT)
     email_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # Bumped on password reset; tokens carrying an older version are rejected.
@@ -53,6 +56,7 @@ class User(db.Model):
             "email": self.email,
             "name": self.name,
             "phone": self.phone,
+            "student_id": self.student_id,
             "role": self.role.value,
             "email_verified": self.is_verified,
             "created_at": isoformat(self.created_at),
@@ -64,9 +68,10 @@ class EmergencyContact(db.Model):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    name: Mapped[str] = mapped_column(String(100))
-    phone: Mapped[str] = mapped_column(String(20))  # E.164, e.g. +16055550199
-    relationship_label: Mapped[str | None] = mapped_column("relationship", String(50))
+    # Encrypted at rest, like the user's own details.
+    name: Mapped[str] = mapped_column(EncryptedText)
+    phone: Mapped[str] = mapped_column(EncryptedText)  # E.164, e.g. +16055550199
+    relationship_label: Mapped[str | None] = mapped_column("relationship", EncryptedText)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="contacts")

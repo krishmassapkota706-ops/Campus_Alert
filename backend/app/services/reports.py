@@ -19,13 +19,20 @@ def _reporter_index(user: User) -> str:
     return get_cipher().blind_index(str(user.id))
 
 
-def submit_report(user: User, category: ReportCategory, location: str, details: str) -> Report:
+def submit_report(
+    user: User,
+    category: ReportCategory,
+    location: str,
+    details: str,
+    issue_type: str | None = None,
+) -> Report:
     """Save a report. Returns only after the row is committed (no false confirmations)."""
     cipher = get_cipher()
     for attempt in range(_REFERENCE_RETRIES):
         report = Report(
             reference_id=new_reference_id(category),
             category=category,
+            issue_type=issue_type,
             location_text=location,
             details=details,
             reporter_ref_enc=cipher.encrypt(str(user.id)),
