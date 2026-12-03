@@ -39,9 +39,6 @@
       <button class="btn ghost" type="button" data-go="signup">
         New here? Create an account
       </button>
-      <a class="btn ghost small-btn" href="admin.html" target="_blank" rel="noopener">
-        Staff? Open the staff dashboard
-      </a>
     </form>
   </section>
 
@@ -66,7 +63,6 @@
 
       <label class="field">Student ID
         <input name="studentId" type="text" required
-          pattern="[A-Za-z0-9-]{3,20}"
           placeholder="Your student ID" />
       </label>
 
@@ -76,14 +72,12 @@
       </label>
 
       <label class="field">Password
-        <input name="password" type="password" required minlength="10"
-          autocomplete="new-password"
-          placeholder="10+ characters, a letter and a number" />
+        <input name="password" type="password" required minlength="6"
+          placeholder="At least 6 characters" />
       </label>
 
       <label class="field">Confirm Password
-        <input name="confirmPassword" type="password" required minlength="10"
-          autocomplete="new-password"
+        <input name="confirmPassword" type="password" required minlength="6"
           placeholder="Re-enter your password" />
       </label>
 
@@ -133,36 +127,6 @@
     </form>
   </section>
 
-  <!-- VERIFY EMAIL -->
-  <section class="screen" id="screen-verify">
-    <header class="topbar">
-      <button class="back" type="button" data-go="login">‹</button>
-      <h2>Verify email</h2>
-      <span></span>
-    </header>
-
-    <form class="pad stack" id="verify-form">
-      <p class="muted">
-        We sent a 6-digit code to <b id="verify-email"></b>.
-        Enter it to finish creating your account.
-      </p>
-
-      <div class="notice demo" id="demo-code-box" hidden>
-        <b>Demo mode</b>
-        <span>No real email is sent during the class demo. Your code is
-          <b class="mono" id="demo-code"></b></span>
-      </div>
-
-      <label class="field">Verification code
-        <input name="code" inputmode="numeric" autocomplete="one-time-code"
-          required pattern="[0-9]{6}" maxlength="6" placeholder="123456" />
-      </label>
-
-      <button class="btn primary" type="submit">Verify and continue</button>
-      <button class="btn ghost" type="button" id="btn-resend">Send a new code</button>
-    </form>
-  </section>
-
   <!-- HOME -->
   <section class="screen" id="screen-home">
     <header class="topbar">
@@ -173,11 +137,6 @@
 
     <div class="pad stack">
       <p class="muted">Hi <b id="home-name"></b>, how can we help?</p>
-
-      <p class="notice" id="emergency-notice">
-        ReportSDState does not replace 911. If you or someone else is in
-        immediate danger, call 911.
-      </p>
 
       <div class="sos-card">
         <div>
@@ -205,7 +164,8 @@
         <span class="badge signal">● Live</span>
         <b>Send my Live Location</b>
         <span class="small">
-          Texts your position once to your emergency contact
+          Shares your GPS position by text to
+          <span class="help-number"></span>
         </span>
       </button>
 
@@ -221,7 +181,6 @@
       <div class="call-icon">📞</div>
       <h1 class="big">Calling for help…</h1>
       <p class="help-number big-num"></p>
-      <p class="small muted-light" id="call-note"></p>
       <p class="timer" id="call-timer">00:00</p>
       <p class="small muted-light">
         If your phone didn't start the call, tap below.
@@ -331,22 +290,12 @@
         <p id="loc-status">Finding your location…</p>
       </div>
 
-      <label class="field" id="loc-label-field" hidden>Where are you?
-        <input id="loc-label" maxlength="120"
-          placeholder="Building, room, or landmark" />
-      </label>
-
-      <p class="muted center" id="loc-recipient">
-        Loading your emergency contact…
+      <p class="muted center">
+        Send your location to <b class="help-number"></b>?
       </p>
 
-      <button class="btn sos" id="btn-share" type="button" disabled>
-        Send my location
-      </button>
+      <a class="btn sos" id="sms-link">Send by text</a>
       <button class="btn ghost" data-go="home" type="button">Cancel</button>
-      <p class="small center">
-        Your location is sent once and is never saved.
-      </p>
     </div>
   </section>
 
@@ -388,7 +337,7 @@
       </label>
 
       <label class="field">Email
-        <input name="email" type="email" readonly />
+        <input name="email" type="email" required />
       </label>
 
       <label class="field">Contact Number
@@ -422,42 +371,16 @@
       </label>
 
       <button class="btn primary" type="submit">Save</button>
-      <button class="btn outline" type="button" id="btn-my-data">
-        🔒 See how my data is stored
-      </button>
-      <button class="btn outline" type="button" id="btn-all-data" hidden>
-        🗄 Database view (all users)
-      </button>
       <button class="btn ghost" type="button" id="btn-signout">
         Sign out
       </button>
     </form>
   </section>
 
-  <!-- STORED DATA -->
-  <section class="screen" id="screen-data">
-    <header class="topbar">
-      <button class="back" data-go="profile" type="button">‹</button>
-      <h2 id="data-title">Stored data</h2>
-      <span></span>
-    </header>
-
-    <div class="pad stack">
-      <div class="rows" id="data-summary"></div>
-      <p class="small">
-        <span class="kind encrypted">Encrypted</span> unreadable without the server key ·
-        <span class="kind hashed">Hashed</span> one-way, can't be reversed ·
-        <span class="kind plain">Plain</span> stored as-is
-      </p>
-      <div id="data-tables" class="stack"></div>
-    </div>
-  </section>
-
 </main>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="api.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

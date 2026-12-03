@@ -1,83 +1,190 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
+
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
   <title>ReportSDState - Staff Portal</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+
   <link rel="stylesheet" href="style.css">
+
 </head>
 
 <body>
 
-  <main class="admin-container">
+  <main style="max-width:800px; margin:auto; padding:25px;">
 
-    <header class="admin-header">
-      <h1>ReportSDState</h1>
-      <p>Staff Report Management Portal</p>
-    </header>
+    <h1>ReportSDState</h1>
 
-    <p class="admin-warning">
-      Prototype for the SE 305 demo. Reports come from the ReportSDState
-      database; changes here are saved there and shown to the student.
-      This is not an official SDSU system.
-    </p>
+    <p class="muted">Staff Report Management Portal</p>
 
-    <!-- STAFF SIGN IN -->
-    <section id="staff-login">
-      <form class="admin-report stack" id="staff-login-form" style="max-width:420px">
-        <h3>Staff sign in</h3>
-        <label class="field">Staff email
-          <input type="email" name="email" required autocomplete="username"
-            placeholder="staff@jacks.sdstate.edu" />
-        </label>
-        <label class="field">Password
-          <input type="password" name="password" required autocomplete="current-password" />
-        </label>
-        <button class="btn primary" type="submit">Sign in</button>
-        <p class="small">Only accounts with the staff (maintainer) role can open the dashboard.</p>
-      </form>
-    </section>
+    <p class="small">Local demonstration only</p>
 
-    <!-- DASHBOARD -->
-    <section id="staff-dashboard" hidden>
+    <br>
 
-      <div class="admin-stats">
-        <div class="stat-card"><h2 id="total-count">0</h2><p>Total reports</p></div>
-        <div class="stat-card"><h2 id="pending-count">0</h2><p>Awaiting review</p></div>
-        <div class="stat-card"><h2 id="progress-count">0</h2><p>Reviewed / in progress</p></div>
-        <div class="stat-card"><h2 id="resolved-count">0</h2><p>Resolved</p></div>
-      </div>
+    <button class="btn primary" onclick="loadReports()">
+      Refresh Reports
+    </button>
 
-      <div class="admin-toolbar">
-        <input id="report-search" type="search"
-          placeholder="Search by name, student ID, reference, type or location" />
-        <select id="status-filter">
-          <option value="All">All statuses</option>
-          <option value="Submitted">Submitted</option>
-          <option value="Reviewed">Reviewed</option>
-          <option value="In Progress">In Progress</option>
-          <option value="Resolved">Resolved</option>
-        </select>
-        <button class="btn primary" type="button" id="refresh-reports">Refresh Reports</button>
-        <button class="btn outline" type="button" id="show-database">🗄 Show how it's stored</button>
-        <button class="btn ghost" type="button" id="staff-signout">Sign out</button>
-      </div>
+    <br>
 
-      <div id="database-view" class="admin-report stack" hidden></div>
-
-      <div id="admin-reports" class="stack"></div>
-
-    </section>
+    <div id="admin-reports" class="stack"></div>
 
   </main>
 
-  <div id="toast" role="status" aria-live="polite"></div>
+  <script>
 
-  <script>window.CAMPUSALERT_TOKEN_KEY = "campusalert.staff-tokens";</script>
-  <script src="api.js"></script>
-  <script src="admin.js"></script>
+    const stages = [
+      "Submitted",
+      "Reviewed",
+      "In Progress",
+      "Resolved"
+    ];
+
+    function loadReports() {
+
+      const state = JSON.parse(
+        localStorage.getItem("campusalert") || "{}"
+      );
+
+      const reports = state.reports || [];
+
+      const container =
+        document.getElementById("admin-reports");
+
+      container.innerHTML = "";
+
+      reports.forEach(report => {
+
+        const card = document.createElement("div");
+
+        card.className = "action stack";
+
+        const title = document.createElement("h3");
+        title.textContent = report.type;
+
+        const details = [
+          "Reference: " + report.id,
+          "Student: " + report.name,
+          "Student ID: " + report.studentId,
+          "Location: " + report.location,
+          "Description: " +
+            (report.extra?.Description || ""),
+          "Submitted: " + report.time
+        ];
+
+        card.appendChild(title);
+
+        details.forEach(detail => {
+
+          const p = document.createElement("p");
+
+          p.className = "small";
+          p.textContent = detail;
+
+          card.appendChild(p);
+
+        });
+
+        const currentStage = stages.indexOf(
+          report.status || "Submitted"
+        );
+
+        stages.forEach((stage, index) => {
+
+          const label = document.createElement("label");
+
+          const checkbox =
+            document.createElement("input");
+
+          checkbox.type = "checkbox";
+
+          checkbox.checked = index <= currentStage;
+
+          checkbox.disabled =
+            index !== currentStage + 1;
+
+          checkbox.onchange = () => {
+
+            updateStatus(report.id, stage);
+
+          };
+
+          label.append(
+            checkbox,
+            document.createTextNode(" " + stage)
+          );
+
+          card.appendChild(label);
+
+        });
+
+        container.appendChild(card);
+
+      });
+
+      if (!reports.length) {
+
+        container.textContent =
+          "No reports have been submitted.";
+
+      }
+
+    }
+
+    function updateStatus(id, status) {
+
+      const state = JSON.parse(
+        localStorage.getItem("campusalert") || "{}"
+      );
+
+      const report = state.reports?.find(
+        report => report.id === id
+      );
+
+      if (!report) return;
+
+      const current = stages.indexOf(
+        report.status || "Submitted"
+      );
+
+      if (stages.indexOf(status) !== current + 1) {
+        return;
+      }
+
+      if (!report.updates) {
+
+        report.updates = {
+          Submitted: report.time,
+          Reviewed: null,
+          "In Progress": null,
+          Resolved: null
+        };
+
+      }
+
+      report.status = status;
+
+      report.updates[status] =
+        new Date().toLocaleString();
+
+      localStorage.setItem(
+        "campusalert",
+        JSON.stringify(state)
+      );
+
+      loadReports();
+
+    }
+
+    window.addEventListener("storage", loadReports);
+
+    loadReports();
+
+  </script>
 
 </body>
 </html>
