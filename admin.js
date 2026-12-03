@@ -1,77 +1,43 @@
-
 // =====================================================
 // ReportSDState - Staff Management Portal
-// Local prototype using shared browser storage.
+// Reports, statuses and staff messages are read from and
+// saved to the ReportSDState database through the API.
+// Staff sign in with a maintainer account.
 // =====================================================
 
-const STORAGE_KEY = "campusalert";
-
 const STAGES = [
-
   "Submitted",
-
   "Reviewed",
-
   "In Progress",
-
   "Resolved"
 ];
 
+// Stage name shown here <-> status value stored by the API.
+const STAGE_KEYS = {
+  Submitted: "submitted",
+  Reviewed: "in_review",
+  "In Progress": "in_progress",
+  Resolved: "resolved"
+};
+
+const STAGE_FOR = {
+  submitted: "Submitted",
+  in_review: "Reviewed",
+  in_progress: "In Progress",
+  resolved: "Resolved"
+};
+
 const STATUS_CLASSES = {
-
   Submitted: "status-submitted",
-
   Reviewed: "status-reviewed",
-
   "In Progress": "status-progress",
-
   Resolved: "status-resolved"
 };
 
 const $ = selector =>
   document.querySelector(selector);
 
-// =====================================================
-// LOAD SAVED DATA
-// =====================================================
-
-function loadState() {
-
-  try {
-
-    const state = JSON.parse(
-
-      localStorage.getItem(STORAGE_KEY) || "{}"
-
-    );
-
-    if (!state || typeof state !== "object") {
-
-      return { reports: [] };
-    }
-
-    if (!Array.isArray(state.reports)) {
-
-      state.reports = [];
-    }
-
-    return state;
-
-  } catch {
-
-    return { reports: [] };
-  }
-}
-
-function saveState(state) {
-
-  localStorage.setItem(
-
-    STORAGE_KEY,
-
-    JSON.stringify(state)
-  );
-}
+let reports = [];
 
 // =====================================================
 // HELPERS
@@ -85,11 +51,17 @@ function toast(message) {
 
   element.classList.add("show");
 
-  setTimeout(() => {
+  clearTimeout(toast.timer);
+
+  toast.timer = setTimeout(() => {
 
     element.classList.remove("show");
 
   }, 2400);
+}
+
+function showError(err) {
+  toast(err instanceof ApiError ? err.detail : "Something went wrong.");
 }
 
 function formatDate(value) {
@@ -108,77 +80,161 @@ function formatDate(value) {
 
 function getStatus(report) {
 
-  return STAGES.includes(report.status)
-    ? report.status
-    : "Submitted";
+  return STAGE_FOR[report.status] || "Submitted";
+}
+
+function reportType(report) {
+
+  const category = report.category || "";
+
+  return report.issue_type ||
+    category.charAt(0).toUpperCase() + category.slice(1);
+}
+
+// The student app sends "description\n\nPeople involved: names".
+function splitDetails(details) {
+
+  const marker = "\n\nPeople involved: ";
+
+  const at = (details || "").lastIndexOf(marker);
+
+  if (at === -1) return { description: details, people: "" };
+
+  return {
+    description: details.slice(0, at),
+    people: details.slice(at + marker.length)
+  };
+}
+
+// =====================================================
+// SIGN IN / SIGN OUT
+// =====================================================
+
+function showDashboard(signedIn) {
+
+  $("#staff-login").hidden = signedIn;
+
+  $("#staff-dashboard").hidden = !signedIn;
+}
+
+$("#staff-login-form").onsubmit = async (e) => {
+
+  e.preventDefault();
+
+  const form = e.target;
+
+  try {
+    const result = await Api.login(
+      form.email.value.trim().toLowerCase(),
+      form.password.value
+    );
+
+    if (result.user.role !== "maintainer") {
+
+      toast("This account isn't a staff account.");
+
+      return;
+    }
+
+    Tokens.set(result);
+
+    form.reset();
+
+    showDashboard(true);
+
+    await loadReports();
+
+  } catch (err) {
+    showError(err);
+  }
+};
+
+$("#staff-signout").onclick = async () => {
+
+  try {
+    await Api.logout();
+  } catch {
+    // Signing out locally is enough if the server can't be reached.
+  }
+
+  Tokens.clear();
+
+  reports = [];
+
+  showDashboard(false);
+};
+
+// =====================================================
+// LOAD REPORTS FROM THE DATABASE
+// =====================================================
+
+async function loadReports() {
+
+  try {
+    reports = (await Api.adminReports()).reports;
+
+    renderReports();
+
+  } catch (err) {
+
+    if (err.status === 401 || err.status === 403) {
+
+      Tokens.clear();
+
+      showDashboard(false);
+    }
+
+    showError(err);
+  }
 }
 
 // =====================================================
 // REPORT STATISTICS
 // =====================================================
 
-function renderStatistics(reports) {
+function renderStatistics() {
 
-  const pending = reports.filter(report =>
+  const count = (...stages) =>
+    reports.filter(report => stages.includes(getStatus(report))).length;
 
-    getStatus(report) === "Submitted"
-  );
+  $("#total-count").textContent = reports.length;
 
-  const progress = reports.filter(report =>
+  $("#pending-count").textContent = count("Submitted");
 
-    getStatus(report) === "Reviewed" ||
+  $("#progress-count").textContent = count("Reviewed", "In Progress");
 
-    getStatus(report) === "In Progress"
-  );
-
-  const resolved = reports.filter(report =>
-
-    getStatus(report) === "Resolved"
-  );
-
-  $("#total-count").textContent =
-    reports.length;
-
-  $("#pending-count").textContent =
-    pending.length;
-
-  $("#progress-count").textContent =
-    progress.length;
-
-  $("#resolved-count").textContent =
-    resolved.length;
+  $("#resolved-count").textContent = count("Resolved");
 }
 
 // =====================================================
-// UPDATE REPORT STATUS
+// UPDATE REPORT STATUS AND STAFF MESSAGE
 // =====================================================
 
-function updateStatus(reportId, newStatus) {
+async function saveUpdate(report, changes, message) {
 
-  const state = loadState();
+  try {
+    const updated = await Api.updateReport(report.reference_id, changes);
 
-  const report = state.reports.find(
+    reports = reports.map(r =>
+      r.reference_id === updated.reference_id ? updated : r
+    );
 
-    report => report.id === reportId
-  );
+    toast(message);
 
-  if (!report) {
-
-    toast("Report not found.");
-
-    return;
+  } catch (err) {
+    showError(err);
   }
 
-  const currentStage = STAGES.indexOf(
+  renderReports();
+}
 
-    getStatus(report)
-  );
+function updateStatus(report, newStatus) {
 
-  const nextStage = STAGES.indexOf(newStatus);
+  const currentStage = STAGES.indexOf(getStatus(report));
 
   // Staff must complete each stage in order.
 
-  if (nextStage !== currentStage + 1) {
+  if (STAGES.indexOf(newStatus) !== currentStage + 1) {
 
     toast("Please complete the previous stage first.");
 
@@ -187,78 +243,14 @@ function updateStatus(reportId, newStatus) {
     return;
   }
 
-  const now = new Date().toISOString();
-
-  // Support reports submitted before tracking was added.
-
-  if (!report.updates) {
-
-    report.updates = {
-
-      Submitted: report.createdAt || report.time,
-
-      Reviewed: null,
-
-      "In Progress": null,
-
-      Resolved: null
-    };
-  }
-
-  // Update the report status.
-
-  report.status = newStatus;
-
-  // Save actual date and time.
-
-  report.updates[newStatus] = now;
-
-  report.lastUpdated = now;
-
-  // Record the status history.
-
-  if (!Array.isArray(report.statusHistory)) {
-
-    report.statusHistory = [];
-  }
-
-  report.statusHistory.push({
-
-    status: newStatus,
-
-    updatedAt: now,
-
-    updatedBy: "Demo Staff"
-  });
-
-  // Save changes to shared storage.
-
-  saveState(state);
-
-  toast("Report updated to: " + newStatus);
-
-  renderReports();
+  saveUpdate(
+    report,
+    { status: STAGE_KEYS[newStatus] },
+    "Report updated to: " + newStatus
+  );
 }
 
-// =====================================================
-// STAFF MESSAGE
-// =====================================================
-
-function saveStaffNote(reportId, message) {
-
-  const state = loadState();
-
-  const report = state.reports.find(
-
-    report => report.id === reportId
-  );
-
-  if (!report) {
-
-    toast("Report not found.");
-
-    return;
-  }
+function saveStaffNote(report, message) {
 
   if (!message.trim()) {
 
@@ -267,16 +259,11 @@ function saveStaffNote(reportId, message) {
     return;
   }
 
-  report.staffNote = message.trim();
-
-  report.lastUpdated =
-    new Date().toISOString();
-
-  saveState(state);
-
-  toast("Staff update saved.");
-
-  renderReports();
+  saveUpdate(
+    report,
+    { staff_note: message.trim() },
+    "Staff update saved and shown to the student."
+  );
 }
 
 // =====================================================
@@ -312,11 +299,17 @@ function createReportCard(report) {
 
   const currentStage = STAGES.indexOf(status);
 
+  const history = report.status_history || {};
+
+  const reporter = report.reporter || {};
+
+  const { description, people } = splitDetails(report.details);
+
   const card = document.createElement("article");
 
   card.className = "admin-report";
 
-  if (report.type === "Emergency") {
+  if (report.category === "emergency") {
 
     card.classList.add("emergency");
   }
@@ -329,12 +322,11 @@ function createReportCard(report) {
 
   const title = document.createElement("h3");
 
-  title.textContent = report.type;
+  title.textContent = reportType(report);
 
   const badge = document.createElement("span");
 
   badge.className =
-
     "status-badge " + STATUS_CLASSES[status];
 
   badge.textContent = status;
@@ -348,45 +340,22 @@ function createReportCard(report) {
   reference.className = "small";
 
   reference.textContent =
-    "Reference: " + report.id;
+    "Reference: " + report.reference_id;
 
-  // Student and incident information.
+  // Student and incident information (decrypted by the API for staff).
 
   const details = document.createElement("div");
 
   details.className = "admin-details";
 
   details.append(
-
-    createDetail(
-      "Student Name",
-      report.name
-    ),
-
-    createDetail(
-      "Student ID",
-      report.studentId
-    ),
-
-    createDetail(
-      "Location",
-      report.location
-    ),
-
-    createDetail(
-      "Submission Date",
-      formatDate(report.createdAt || report.time)
-    ),
-
-    createDetail(
-      "Description",
-      report.extra?.Description
-    ),
-
-    createDetail(
-      "People Involved",
-      report.extra?.["People involved"]
-    )
+    createDetail("Student Name", reporter.name),
+    createDetail("Student ID", reporter.student_id),
+    createDetail("Student Email", reporter.email),
+    createDetail("Location", report.location),
+    createDetail("Submission Date", formatDate(report.created_at)),
+    createDetail("Description", description),
+    createDetail("People Involved", people)
   );
 
   // Staff checklist.
@@ -406,7 +375,6 @@ function createReportCard(report) {
   instruction.className = "small";
 
   instruction.textContent =
-
     "Check each box only after that stage has been completed.";
 
   checklist.appendChild(instruction);
@@ -438,17 +406,11 @@ function createReportCard(report) {
 
     date.className = "small";
 
-    if (report.updates?.[stage]) {
+    const reachedAt = history[STAGE_KEYS[stage]];
 
-      date.textContent =
+    if (reachedAt) {
 
-        formatDate(report.updates[stage]);
-
-    } else if (stage === "Submitted") {
-
-      date.textContent =
-
-        formatDate(report.createdAt || report.time);
+      date.textContent = formatDate(reachedAt);
 
     } else if (index <= currentStage) {
 
@@ -471,7 +433,7 @@ function createReportCard(report) {
 
       if (checkbox.checked) {
 
-        updateStatus(report.id, stage);
+        updateStatus(report, stage);
       }
     };
 
@@ -495,22 +457,20 @@ function createReportCard(report) {
   noteDescription.className = "small";
 
   noteDescription.textContent =
-
-    "Provide additional information about the report's progress.";
+    "Provide additional information about the report's progress. " +
+    "Saved encrypted and shown in the student's report tracker.";
 
   const textarea = document.createElement("textarea");
 
   textarea.className = "admin-notes";
 
   textarea.placeholder =
-
     "Example: Your report has been reviewed and assigned " +
-
     "to the residence hall maintenance department.";
 
-  textarea.value = report.staffNote || "";
+  textarea.value = report.staff_note || "";
 
-  textarea.maxLength = 1000;
+  textarea.maxLength = 500;
 
   const saveButton = document.createElement("button");
 
@@ -522,17 +482,13 @@ function createReportCard(report) {
 
   saveButton.onclick = () => {
 
-    saveStaffNote(report.id, textarea.value);
+    saveStaffNote(report, textarea.value);
   };
 
   notesSection.append(
-
     notesTitle,
-
     noteDescription,
-
     textarea,
-
     saveButton
   );
 
@@ -544,24 +500,16 @@ function createReportCard(report) {
 
   lastUpdate.style.marginTop = "12px";
 
-  lastUpdate.textContent = report.lastUpdated
-
-    ? "Last updated: " + formatDate(report.lastUpdated)
-
+  lastUpdate.textContent = report.updated_at && report.updated_at !== report.created_at
+    ? "Last updated: " + formatDate(report.updated_at)
     : "No staff updates yet.";
 
   card.append(
-
     header,
-
     reference,
-
     details,
-
     checklist,
-
     notesSection,
-
     lastUpdate
   );
 
@@ -574,44 +522,31 @@ function createReportCard(report) {
 
 function renderReports() {
 
-  const state = loadState();
-
-  const reports = state.reports;
-
-  renderStatistics(reports);
+  renderStatistics();
 
   const search =
-
     $("#report-search").value.trim().toLowerCase();
 
   const selectedStatus =
-
     $("#status-filter").value;
 
   const filteredReports = reports.filter(report => {
 
     const matchesStatus =
-
       selectedStatus === "All" ||
-
       getStatus(report) === selectedStatus;
 
+    const reporter = report.reporter || {};
+
     const searchableText = [
-
-      report.name,
-
-      report.studentId,
-
-      report.id,
-
-      report.type,
-
+      reporter.name,
+      reporter.student_id,
+      report.reference_id,
+      reportType(report),
       report.location
-
     ].join(" ").toLowerCase();
 
     const matchesSearch =
-
       searchableText.includes(search);
 
     return matchesStatus && matchesSearch;
@@ -628,9 +563,7 @@ function renderReports() {
     empty.className = "empty-state";
 
     empty.textContent = reports.length
-
       ? "No reports match your search."
-
       : "No incident reports have been submitted yet.";
 
     container.appendChild(empty);
@@ -641,51 +574,163 @@ function renderReports() {
   filteredReports.forEach(report => {
 
     container.appendChild(
-
       createReportCard(report)
     );
   });
 }
 
 // =====================================================
+// HOW IT IS STORED (raw database rows, ciphertext only)
+// =====================================================
+
+async function toggleDatabaseView() {
+
+  const view = $("#database-view");
+
+  if (!view.hidden) {
+
+    view.hidden = true;
+
+    $("#show-database").textContent = "🗄 Show how it's stored";
+
+    return;
+  }
+
+  try {
+    const data = await Api.database();
+
+    view.innerHTML = "";
+
+    const heading = document.createElement("h3");
+
+    heading.textContent = "What the database actually stores";
+
+    const intro = document.createElement("p");
+
+    intro.className = "small";
+
+    intro.textContent =
+      `${data.cipher}. ${data.key_location} ${data.passwords} ${data.not_stored}`;
+
+    view.append(heading, intro);
+
+    data.tables
+      .filter(table => table.table === "users" || table.table === "reports")
+      .forEach(table => {
+
+        const title = document.createElement("b");
+
+        title.textContent = `${table.table} (${table.total_rows} rows, latest ${table.rows.length})`;
+
+        view.appendChild(title);
+
+        table.rows.slice(0, 5).forEach(cells => {
+
+          const row = document.createElement("div");
+
+          row.className = "db-row";
+
+          cells
+            .filter(cell => cell.column !== "id" && !cell.column.endsWith("_at"))
+            .forEach(cell => {
+
+              const line = document.createElement("div");
+
+              line.className = "db-cell " + cell.kind;
+
+              const col = document.createElement("span");
+
+              col.className = "col";
+
+              col.textContent = cell.column;
+
+              if (cell.kind !== "plain") {
+
+                const kind = document.createElement("span");
+
+                kind.className = "kind " + cell.kind;
+
+                kind.textContent = cell.kind === "encrypted" ? "Encrypted" : "Hashed";
+
+                col.append(document.createElement("br"), kind);
+              }
+
+              const stored = document.createElement("span");
+
+              stored.className = "stored";
+
+              stored.textContent = cell.stored === null ? "NULL" : cell.stored;
+
+              line.append(col, stored);
+
+              row.appendChild(line);
+            });
+
+          view.appendChild(row);
+        });
+      });
+
+    view.hidden = false;
+
+    $("#show-database").textContent = "Hide database view";
+
+  } catch (err) {
+    showError(err);
+  }
+}
+
+// =====================================================
 // DASHBOARD EVENTS
 // =====================================================
 
-$("#refresh-reports").onclick = () => {
+$("#refresh-reports").onclick = async () => {
 
-  renderReports();
+  await loadReports();
 
   toast("Reports refreshed.");
 };
 
+$("#show-database").onclick = toggleDatabaseView;
+
 $("#report-search").addEventListener(
-
   "input",
-
   renderReports
 );
 
 $("#status-filter").addEventListener(
-
   "change",
-
   renderReports
 );
 
-// Receive newly submitted reports automatically.
+// Pick up newly submitted reports: on returning to the tab and every
+// 15 seconds, but never while staff are typing a message.
 
-window.addEventListener("storage", event => {
+function autoRefresh() {
 
-  if (event.key === STORAGE_KEY) {
+  const typing = document.activeElement &&
+    document.activeElement.classList.contains("admin-notes");
 
-    renderReports();
+  if (!$("#staff-dashboard").hidden && !typing && !document.hidden) {
+
+    loadReports();
   }
-});
+}
 
-window.addEventListener("focus", renderReports);
+window.addEventListener("focus", autoRefresh);
+
+setInterval(autoRefresh, 15000);
 
 // =====================================================
 // START STAFF DASHBOARD
 // =====================================================
 
-renderReports();
+if (Tokens.get()) {
+
+  showDashboard(true);
+
+  loadReports();
+
+} else {
+
+  showDashboard(false);
+}
